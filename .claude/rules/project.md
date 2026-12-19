@@ -6,8 +6,8 @@
 - Runtime `require`: **only `smarty/smarty`** (plus `php` and `ext-*`). Dev tools go in `require-dev`
   (Faker, PHPUnit, PHPStan, a formatter). No framework, ORM, query builder, router package, DI container or
   validation library. No Redis, no cache layer, no extra services: nginx + php-fpm + mysql only.
-- MySQL 8.0 through PDO: `ERRMODE_EXCEPTION`, `FETCH_ASSOC`, `EMULATE_PREPARES = false`, charset `utf8mb4`.
-- Images for the seeder: PHP GD, drawn locally. Styles: SCSS compiled with Dart Sass during the Docker build.
+- MySQL 9.7 LTS through PDO: `ERRMODE_EXCEPTION`, `FETCH_ASSOC`, `EMULATE_PREPARES = false`, charset `utf8mb4`.
+- Images for the seeder: PHP GD, drawn locally. Styles: SCSS compiled with Dart Sass by the `node` tool container through `make css`.
 - JS: none, or very little. Sorting and pagination are plain links.
 - Modern PHP (enums, readonly classes, property hooks, asymmetric visibility, the pipe operator) only where it
   makes the code simpler. The author must be able to explain every line.
@@ -77,7 +77,7 @@ which is a null object when `APP_DEBUG=0`. The panel (`debug-bar`) is rendered o
 
 ## Docker and delivery
 
-`docker compose up -d --build` must give a working site with no manual SQL: nginx (host port from `.env`, root `public/`),
-php-fpm (8.6, `pdo_mysql`, `gd`, Composer, a Node stage that builds the CSS), mysql 8.0 with a healthcheck.
-Credentials, the published port (`APP_PORT`) and the base URL (`APP_URL`, for example `http://blogy.lc:8080`) come
+`make up` (`docker compose up -d --build`), then `make composer`, `make css` and `make migrate`, must give a working site with no manual SQL: nginx (host port from `.env`, root `public/`),
+php-fpm (8.6, `pdo_mysql`, `gd`, Composer, a `node` tool container, run by `make css`, that builds the CSS), mysql 9.7 with a healthcheck.
+Credentials, the published port (`APP_PORT`) and the base URL (`APP_URL`, for example `http://blogy.lc`) come
 from `.env`, never committed; `.env.example` ships `APP_DEBUG=1`. No document, agent or test hardcodes a port: read `APP_URL`.

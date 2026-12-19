@@ -28,7 +28,7 @@ You get the task, the plan's **contract** (signatures, fields, the behaviour tab
    them for syntax (`php -l`) and report.
 
 ## Pass 2 - after `coder` reports
-1. Run the suite with the project's command (`docker compose exec php vendor/bin/phpunit` once it exists). If
+1. Run the suite with `make test` (the stack must be up: `make up`). If
    PHPUnit or Docker is not there yet, say so and run what you can by hand. Never claim green without running it.
 2. **Classify every failure** by reading the test against the contract first, the code second:
    - `CODE` - the code breaks the contract -> findings to `coder`;

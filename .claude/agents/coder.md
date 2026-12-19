@@ -43,10 +43,9 @@ comes back as a findings round.
 - Code with no logic of its own (templates, SCSS, Docker, config) has no unit tests; `manual-tester` covers it.
 
 ## Verify before reporting
-Run what exists at this stage and paste real output: `php -l` on changed files, `composer validate`, the
-static analysis and formatter from `composer.json` scripts, the targeted tests, `bash .claude/ship/check.sh`.
-PHP runs in the container (`docker compose exec php ...`) once Docker exists. A command you could not run is
-reported as "not run: <why>", never as green.
+Run what exists at this stage and paste real output, through the Makefile only: `make lint`, `make validate`,
+`make stan`, `make cs`, `make test`, `make check`. The PHP targets run in the container, so the stack must be
+up (`make up`). A command you could not run is reported as "not run: <why>", never as green.
 
 ## Report
 Files changed (one line each); tests added; the exact command results; anything left for the reviewers.

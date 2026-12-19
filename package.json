@@ -1,0 +1,7 @@
+{
+    "name": "blogy",
+    "private": true,
+    "devDependencies": {
+        "sass": "1.83.4"
+    }
+}

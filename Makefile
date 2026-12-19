@@ -1,0 +1,59 @@
+COMPOSE := docker compose
+SASS := node_modules/.bin/sass --style=compressed assets/scss/app.scss public/css/app.css
+
+.PHONY: up down ps logs css css-watch composer migrate seed validate lint test stan cs shell mysql check
+
+up:
+	$(COMPOSE) up -d --build
+
+down:
+	$(COMPOSE) down
+
+ps:
+	$(COMPOSE) ps
+
+logs:
+	$(COMPOSE) logs -f
+
+node_modules: package.json
+	$(COMPOSE) run --rm node npm install
+	@touch node_modules
+
+css: node_modules
+	$(COMPOSE) run --rm node $(SASS)
+
+css-watch: node_modules
+	$(COMPOSE) run --rm node $(SASS) --watch
+
+composer:
+	$(COMPOSE) exec php composer install
+
+migrate:
+	$(COMPOSE) exec php php bin/migrate.php
+
+seed:
+	$(COMPOSE) exec php php bin/seed.php
+
+validate:
+	$(COMPOSE) exec php composer validate
+
+lint:
+	$(COMPOSE) exec php sh -c "find src bin public -name '*.php' -print0 | xargs -0 -r -n1 php -l"
+
+test:
+	$(COMPOSE) exec php composer test
+
+stan:
+	$(COMPOSE) exec php composer stan
+
+cs:
+	$(COMPOSE) exec php composer cs
+
+shell:
+	$(COMPOSE) exec php bash
+
+mysql:
+	$(COMPOSE) exec db sh -c 'mysql -u"$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE"'
+
+check:
+	bash .claude/ship/check.sh

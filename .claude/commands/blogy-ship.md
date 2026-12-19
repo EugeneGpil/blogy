@@ -63,7 +63,7 @@ $ARGUMENTS
 3. **code + tests, in parallel.** In **one message** launch `coder` (plan + contract + gate answers) and `tester`
    pass 1 (task + contract + `.claude/rules/`, told explicitly: do not read the files this change creates or
    modifies). `coder` implements to the contract and runs the verification commands that exist
-   (`composer.json` scripts, `bash .claude/ship/check.sh`); `tester` writes the tests blind. Skip `tester` pass 1 when
+   (the `make` targets: `lint`, `validate`, `stan`, `cs`, `test`, `check`); `tester` writes the tests blind. Skip `tester` pass 1 when
    the contract lists no logic (a template or style change). Forward each `AMBIGUOUS` question from `tester` to the
    contract: settle it yourself with the most literal reading and say so in the report, or ask the owner when the
    visitor-visible behaviour changes.
@@ -79,9 +79,9 @@ $ARGUMENTS
 6. **comments - the second, short `commentator` pass** over only what appeared after step 4. Routing:
    `.claude/ship/review.md`, "Step 6".
 7. **manual re-check** only if later rounds changed the tested path: `.claude/ship/manual.md`.
-8. **Final gate - run it yourself:** `bash .claude/ship/check.sh` (silent, exit 0), and every verification command
-   that exists at this stage (`composer validate`, `php -l` on changed files, static analysis, the test suite;
-   in the container once Docker exists). Quote the real result; write "not run: <why>" for what could not run.
+8. **Final gate - run it yourself, through the Makefile only:** `make check` (silent, exit 0), and every target
+   that exists at this stage (`make lint`, `make validate`, `make stan`, `make cs`, `make test`; the PHP ones need
+   the stack up). Quote the real result; write "not run: <why>" for what could not run.
 9. **Report** in plain language: what was done and the files to review (`git status --short`); tests added and
    their real output; which lenses ran and which were skipped (the triage lines), what each found and what was
    fixed (DTOs introduced, chains straightened, queries rewritten, comments cut); what `manual-tester` walked

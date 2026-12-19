@@ -1,0 +1,22 @@
+{
+    "name": "blogy/blogy",
+    "description": "A simple blog in plain PHP, MySQL and Smarty, with no framework",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.6",
+        "ext-gd": "*",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "smarty/smarty": "^5.9"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}

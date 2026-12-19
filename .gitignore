@@ -1,0 +1,11 @@
+/vendor/
+/.env
+
+/public/css/
+/public/uploads/
+
+/var/*
+!/var/.gitkeep
+
+/.idea/
+/.vscode/

@@ -20,12 +20,18 @@ jobs:
   release:
     needs: ci
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/stack
+
+      # The scheduler service has its own image name but the same Dockerfile, so it reuses the php build.
+      - name: Prepare the images the server will run
+        run: |
+          docker compose pull db nginx
+          docker tag blogy-php:latest blogy-scheduler:latest
 
       - name: Start php
         run: docker compose up -d --no-build --no-deps php
@@ -53,7 +59,12 @@ jobs:
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" build/release.tar.gz --generate-notes --verify-tag
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" build/release.tar.gz --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" build/release.tar.gz --generate-notes --verify-tag
+          fi
 
       - name: Set up SSH
         env:

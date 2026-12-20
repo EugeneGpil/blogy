@@ -14,13 +14,13 @@ runs:
           echo "APP_GID=$(id -g)"
         } >> .env
 
-    - uses: docker/setup-buildx-action@v3
+    - uses: docker/setup-buildx-action@v4
 
     # Compose builds an image only when its name is missing, so the images are built here
     # (the layer cache survives between runs, compose cannot read it) and loaded under the
     # name compose looks for: <project>-<service>:latest.
     - name: Build the php image
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: ./docker/php
         tags: blogy-php:latest
@@ -29,7 +29,7 @@ runs:
         cache-to: type=gha,mode=max,scope=php
 
     - name: Build the node image
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: ./docker/node
         tags: blogy-node:latest

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uploads a CI-built artifact and switches the server to it. Usage: deploy.sh <artifact.tar.gz>
-# Env: DEPLOY_HOST DEPLOY_USER DEPLOY_PATH HEALTHCHECK_URL RELEASE
+# Run from the repo root on the runner (docker needed). Env: DEPLOY_HOST DEPLOY_USER DEPLOY_PATH HEALTHCHECK_URL RELEASE
 #
 # Server layout under DEPLOY_PATH:
 #   releases/<RELEASE>/   code + vendor + public/css
@@ -20,6 +20,19 @@ keep_releases=3
 ssh "$remote" "test -f '$DEPLOY_PATH/shared/.env'" \
   || { echo "Missing $DEPLOY_PATH/shared/.env on the server: create it first." >&2; exit 1; }
 
+# The server never builds or pulls: the runner already has these images, and Docker Hub is slow from the VPS.
+# An image whose id the server already has is skipped, so a release that changed nothing uploads nothing.
+docker compose config --images | sort -u | while read -r image; do
+  local_id="$(docker image inspect --format '{{.Id}}' "$image")"
+  remote_id="$(ssh -n "$remote" "docker image inspect --format '{{.Id}}' '$image' 2>/dev/null" || true)"
+  if [ "$local_id" = "$remote_id" ]; then
+    echo "Image $image is already on the server."
+    continue
+  fi
+  echo "Uploading image $image"
+  docker save "$image" | gzip -1 | ssh "$remote" 'gunzip | docker load'
+done
+
 scp "$artifact" "$remote:$DEPLOY_PATH/release.tar.gz"
 
 # Quoted heredoc: nothing expands here, the values reach the server as arguments.
@@ -32,7 +45,7 @@ shared="$deploy_path/shared"
 rollback() {
   echo "Deploy failed, bringing the containers back to the previous release." >&2
   if [ -L "$deploy_path/current" ]; then
-    (cd "$deploy_path/current" && docker compose up -d --build)
+    (cd "$deploy_path/current" && docker compose up -d --no-build)
   fi
 }
 
@@ -50,7 +63,7 @@ ln -sfn "$shared/var" "$release_dir/var"
 
 trap rollback ERR
 cd "$release_dir"
-docker compose up -d --build db php nginx scheduler
+docker compose up -d --no-build db php nginx scheduler
 docker compose exec -T php php bin/console.php migrate
 curl -fsS --max-time 15 -o /dev/null "$health_url"
 trap - ERR

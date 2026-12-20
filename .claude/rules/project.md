@@ -53,7 +53,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   is the leaf: it calls a Repository, never another Task or an Action. The chain is never deeper than
   Controller -> Action -> Task. Helpers a Task needs are plain classes with a domain verb, never `run()`.
 - **Plain helpers** - `src/Pagination/` holds the paging window rule shared by pages (`Paginator`); like Task helpers they are plain classes with a domain verb, never `run()`.
-- **Repository** - holds all SQL for one table family and runs it through `Database` (blog repositories; the Ship migrate and scheduler repositories keep PDO, see Dev query panel). Returns Entities.
+- **Repository** - holds all SQL for one table family and runs it through `Database` (blog repositories; the Ship migrate and scheduler repositories keep PDO: multi-statement scripts, locks). Returns Entities.
 - **Factory** - a plain class in `src/Factory` that builds a Model from row values or plain scalars. Called only by repositories; no SQL, no state, one domain verb per method (`create...`); constructor-injected like any collaborator.
 - **Ship** (`src/Ship/`) - shared framework-like infrastructure with no business meaning: `Container`, `ContainerException`, `Debug`,
   `Database/` (`ConnectionFactory`, the migration tooling, `Database`, `QueryLog`), `Http/` (`Router`, `Request`, `Response`, `Controller`), later `View`.
@@ -67,9 +67,9 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 
 ## SQL
 
-- Every statement is prepared with bound parameters. `ORDER BY` comes from the `ArticleSort` enum whitelist,
+- `Database` is the only SQL entry for blog repositories (the migrate and scheduler tooling in Ship stays on PDO). Every statement is prepared with bound parameters. `ORDER BY` comes from the `ArticleSort` enum whitelist,
   never from input. `LIMIT`/`OFFSET` bind as ints.
-- **Query budget** per page, checked in the dev panel (the single source; agents link here, never repeat it).
+- **Query budget** per page (the single source; agents link here, never repeat it).
   No N+1, no query in a loop.
 
   | Page | Queries |
@@ -102,12 +102,6 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 - Schema: InnoDB, utf8mb4, foreign keys `ON DELETE CASCADE`; numbered `NNNN_name.sql` and `NNNN_name.down.sql` pairs in
   `database/migrations/`, tracked with a batch number in `migrations`; one DDL statement per file after 0001;
   `make console migrate:rollback` undoes the last batch. `migrate:fresh` drops every table found in the configured database (listed from `information_schema`), then migrates again.
-
-## Dev query panel
-
-`Database` is the only SQL entry for blog repositories (the migrate and scheduler tooling in Ship stays on PDO: multi-statement scripts, locks) and logs every query (sql, params, ms, rows, caller) into `QueryLog`,
-which is a null object when `APP_DEBUG=0`. The panel (`debug-bar`) is rendered only when `APP_DEBUG=1`; slow
-(> 10 ms) and duplicate queries are highlighted. All panel output is escaped.
 
 ## Docker and delivery
 

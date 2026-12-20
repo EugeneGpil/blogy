@@ -33,7 +33,6 @@ when it changes what a template prints.
 6. **Templates:** no inline `style=`; no `nofilter`/`|escape:'none'` without a stated reason; the one card partial
    reused (not copied); links with query-string parameters (a category slug in the path) and `sort` kept in pagination; images with `width`,
    `height`, `alt` and `loading="lazy"` on cards; semantic HTML5; pagination hidden for a single page.
-7. **Debug bar:** `debug-bar` renders only when `APP_DEBUG=1`, all values escaped, `<details>`/`<summary>`, no JS.
 
 ## Every finding is applicable as written
 The exact class or selector before and after, the file it moves to, and every template that uses the old name

@@ -28,8 +28,7 @@ way a person does, then try to break it the way real visitors do.
 ## 1. Walk the path exactly
 Reproduce the old symptom first where possible, then walk the fixed path end to end. Verify the **outcome**, not
 the request: reload and confirm it stuck. Watch console and network on every step: a clean screen with a red
-console is a bug, and so is a 4xx/5xx or a duplicated request. With `APP_DEBUG=1` read the query panel and
-compare to the query budget in `.claude/rules/project.md` ("SQL").
+console is a bug, and so is a 4xx/5xx or a duplicated request.
 
 ## 2. Edge cases (curl for status codes, browser for rendering)
 - `id`: missing, `0`, `-1`, `abc`, `1.5`, `99999999999999999999`, an array (`id[]=1`), a deleted record -> 404, never a 500 or a PHP warning.
@@ -40,7 +39,7 @@ compare to the query budget in `.claude/rules/project.md` ("SQL").
 - View counter: +1 per load, the number shown includes this view.
 - Mobile viewport (375px) and desktop: grid columns 1 / 2 / 3, no horizontal scroll, no layout shift as images load.
 - Output escaping: a title with `<script>` and quotes (seed one locally) renders as text.
-- With `APP_DEBUG=0`: no panel, no stack trace on a forced error.
+- With `APP_DEBUG=0`: no stack trace on a forced error.
 
 ## 3. Evidence rules
 Every claim traces to a tool result you actually got (paste real output). Anything unreached goes under "not

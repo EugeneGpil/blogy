@@ -1,6 +1,6 @@
 {
     "name": "blogy/blogy",
-    "description": "A small blog with categories, articles and a dev query panel.",
+    "description": "A small blog with categories and articles.",
     "type": "project",
     "license": "proprietary",
     "require": {

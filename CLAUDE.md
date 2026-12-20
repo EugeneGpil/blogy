@@ -2,7 +2,7 @@
 
 A small blog in plain PHP 8.6, MySQL 9.7 LTS (PDO) and Smarty 5. No framework. Categories, articles, a home page
 with the latest articles per category, a category page with sorting and pagination, an article page with
-a view counter and similar articles, a dev query panel, a seeder, SCSS (BEM), Docker.
+a view counter and similar articles, a seeder, SCSS (BEM), Docker.
 
 ## How work is done here
 

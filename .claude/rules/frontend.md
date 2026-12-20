@@ -32,4 +32,4 @@
 ## Blocks
 
 `container`, `header`, `footer`, `error-page`, `category-section`, `article-grid`, `article-card`, `category-head`, `sort`, `pagination`,
-`article`, `similar`, `debug-bar` (dev only). A new block needs a reason and its own file.
+`article`, `similar`. A new block needs a reason and its own file.

@@ -47,7 +47,7 @@ buildable plan. **You do not edit files.**
    that changes a URL, the schema or the stack.
 8. **What I am deliberately not doing** - adjacent bugs, refactors, later milestones.
 9. **Acceptance checklist** - each item a URL or command, the action and the expected result (status code,
-   visible text, query count in the dev panel). `none - nothing to walk` only when truly so.
+   visible text). `none - nothing to walk` only when truly so.
 
 Plan deep so nobody has to ask later: turn every ambiguity into a section-7 question now. Be concrete (real
 paths, real class names) and concise.

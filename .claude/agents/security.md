@@ -3,7 +3,7 @@ name: security
 description: >
   Reviews the current diff in Blogy through ONE lens: security. Injection of every kind (SQL, XSS in HTML,
   attributes, URLs and inline JS, PHP code and file inclusion, shell, header/CRLF, path traversal, template
-  injection in Smarty), unsafe deserialization, open redirects, information disclosure (debug mode, query panel,
+  injection in Smarty), unsafe deserialization, open redirects, information disclosure (debug mode,
   stack traces, error pages), secrets, and exposure through nginx, Docker and Composer. Names the exploit input
   and the exact fix. Read-only - reports findings with file:line, never edits. Triages itself: one-line APPROVE
   when the diff is off the security surface.
@@ -37,8 +37,7 @@ On the surface: any PHP, template, JS, SQL string, `.env*`, `docker-compose.yml`
 2. **XSS.** Smarty `escape_html` off or bypassed (`nofilter`, `|escape:'none'`, `{literal}` wrapping data);
    output placed in an attribute without quotes, in a `href`/`src` (a `javascript:` or `data:` URL), in an inline
    `<script>` or JSON blob (needs `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`), in a `style`
-   or an event handler; `|escape` with the wrong mode for its context; the dev query panel printing SQL,
-   parameters or values unescaped; the `Request` path or query echoed into an error page; user-supplied URL
+   or an event handler; `|escape` with the wrong mode for its context; SQL, parameters or values printed unescaped; the `Request` path or query echoed into an error page; user-supplied URL
    schemes not checked. In JS (if any): `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`,
    `new Function`, string `setTimeout`, `location = <input>`, handlers built from strings; use `textContent`.
 3. **PHP and code injection.** `eval`, `assert` with a string, `create_function`, `preg_replace` with `/e`,
@@ -57,7 +56,7 @@ On the surface: any PHP, template, JS, SQL string, `.env*`, `docker-compose.yml`
    `405` for other methods; missing security headers: `X-Content-Type-Options: nosniff`, a `Content-Security-Policy`
    that fits the page (no inline script needed => `script-src 'self'`), `Referrer-Policy`, `X-Frame-Options` or
    `frame-ancestors`; cookies, if any, without `HttpOnly` / `Secure` / `SameSite`.
-6. **Information disclosure.** `APP_DEBUG` default on in a production config path; the query panel or a stack
+6. **Information disclosure.** `APP_DEBUG` default on in a production config path; a stack
    trace reachable when `APP_DEBUG=0`; `display_errors` on; PHP version in `X-Powered-By` (`expose_php=Off`) or
    nginx `server_tokens`; exception messages with SQL or paths shown to the visitor; 404 vs 500 differences that
    reveal existence; directory listing (`autoindex`).

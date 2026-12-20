@@ -1,8 +1,25 @@
+@use '../breakpoints' as bp;
+
 .container {
     width: 100%;
-    max-width: var(--container-width);
     margin-right: auto;
     margin-left: auto;
     padding-right: var(--gap-medium);
     padding-left: var(--gap-medium);
+
+    @media (min-width: (bp.$md4 + px)) {
+        max-width: calc(var(--container-width-md4) + var(--gap-medium) * 2);
+    }
+
+    @media (min-width: (bp.$md3 + px)) {
+        max-width: calc(var(--container-width-md3) + var(--gap-medium) * 2);
+    }
+
+    @media (min-width: (bp.$md2 + px)) {
+        max-width: calc(var(--container-width-md2) + var(--gap-medium) * 2);
+    }
+
+    @media (min-width: (bp.$md1 + px)) {
+        max-width: calc(var(--container-width) + var(--gap-medium) * 2);
+    }
 }

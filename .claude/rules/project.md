@@ -16,7 +16,7 @@
 
 ## Routes
 
-All pages are GET. A route is an exact path or a prefix ending in `/{slug}` in `config/routes.php`; the Router validates the one segment and hands it to the controller through `Request::getSlug()`. Other parameters are in the query string (`/category/travel?page=2`).
+All pages are GET. A route is an exact path or a prefix ending in `/{slug}` in `config/routes.php`; the Router validates the one segment and hands it on, and controllers read it through `Request::getRequiredSlug()` (throws `NotFoundException` when missing). Other parameters are in the query string (`/category/travel?page=2`).
 
 | Page | URL | Parameters |
 |---|---|---|
@@ -28,6 +28,7 @@ Page URLs are built only by `App\Ship\Http\UrlGenerator`; templates reach it thr
 
 Unknown path -> 404. A slug failing the Router pattern or a missing record -> 404; `/category`, `/category/`, `/article`, `/article/` and `/article?id=3` -> 404. A HEAD request does not count a view. `sort` outside the whitelist -> default.
 `page` < 1 or not a number -> 1; past the last page -> the last page. Methods other than GET and HEAD -> 405 (HEAD is served like GET).
+A missing record is a `NotFoundException` (`App\Ship\Http`), thrown by `findBySlugOrFail` in the repositories and by the Router for an unknown path; `Request::getRequiredSlug()` throws it when a route has no slug. `ExceptionHandler`, called once by `public/index.php`, turns it into the 404 page and any other Throwable into the logged 500. Controllers and Actions never check for null.
 404 and 500 use the same layout; 500 shows no stack trace unless `APP_DEBUG=1`.
 
 ## The call chain
@@ -44,7 +45,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 - **Command** (`src/Command`) - the console twin of a controller: implements `App\Ship\Console\Command`, one public
   method `run(Input): CommandResult`, calls exactly one Action (plus plain line-formatting helpers), never echoes or
   exits; `bin/console.php` prints the result and exits. The runner checks the argument count against the registered placeholders before it builds the command, and answers with a usage line.
-- **Action** - one use case (`ShowHomeAction`, `ShowCategoryAction`, `ShowArticleAction`, which takes an `ArticleQuery` whose `countsView` is false for a HEAD request and builds the page through `ArticlePageTask`), one public method
+- **Action** - one use case (`ShowHomeAction`, `ShowCategoryAction`, `ShowArticleAction`, which takes an `ArticleQuery` whose `countsView` is false for a HEAD request and builds the page through `ArticlePageTask`; a missing article throws before the view is counted), one public method
   `run()`. It calls repositories (directly, or through a Task) and assembles the page data object. It never
   touches PDO.
 - **Task** - optional. Add one only when a step has logic of its own or two Actions need it (`FindSimilarArticlesTask`

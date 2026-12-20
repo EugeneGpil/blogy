@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Repository\CategoryRepository;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
+use App\Ship\Http\NotFoundException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Ship\Database\DatabaseTestCase;
 
@@ -31,17 +32,22 @@ final class CategoryRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertCategory('PHP', 'php-slug');
 
-        $category = $this->repository->findBySlug('php-slug');
+        $category = $this->repository->findBySlugOrFail('php-slug');
 
         $this->assertEquals(new Category($id, 'PHP', 'php-slug', 'About PHP'), $category);
     }
 
     #[Test]
-    public function it_finds_nothing_for_a_missing_slug(): void
+    public function it_throws_not_found_for_a_missing_slug_after_one_query(): void
     {
         $this->insertCategory('PHP');
 
-        $this->assertNull($this->repository->findBySlug('nope'));
+        try {
+            $this->repository->findBySlugOrFail('nope');
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertCount(1, $this->log->entries());
+        }
     }
 
     #[Test]
@@ -50,7 +56,7 @@ final class CategoryRepositoryTest extends DatabaseTestCase
         $this->insertCategory('PHP');
         $second = $this->insertCategory('Travel');
 
-        $this->assertSame($second, $this->repository->findBySlug('travel')?->id);
+        $this->assertSame($second, $this->repository->findBySlugOrFail('travel')->id);
     }
 
     #[Test]
@@ -58,7 +64,7 @@ final class CategoryRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertCategory('PHP', 'php');
 
-        $this->assertSame($id, $this->repository->findBySlug('PHP')?->id);
+        $this->assertSame($id, $this->repository->findBySlugOrFail('PHP')->id);
     }
 
     #[Test]
@@ -117,7 +123,7 @@ final class CategoryRepositoryTest extends DatabaseTestCase
         $article = $this->insertArticle();
         $this->linkArticle($article, $id, '2024-01-01 00:00:00');
 
-        $this->repository->findBySlug('php');
+        $this->repository->findBySlugOrFail('php');
         $this->assertCount(1, $this->log->entries());
 
         $this->repository->findByArticleId($article);

@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Factory\CategoryFactory;
 use App\Models\Category;
 use App\Ship\Database\Database;
+use App\Ship\Http\NotFoundException;
 
 final class CategoryRepository
 {
@@ -16,14 +17,14 @@ final class CategoryRepository
     ) {
     }
 
-    public function findBySlug(string $slug): ?Category
+    public function findBySlugOrFail(string $slug): Category
     {
         $row = $this->database->fetchOne(
             'SELECT id, name, slug, description FROM categories WHERE slug = ?',
             [$slug],
         );
         if ($row === null) {
-            return null;
+            throw new NotFoundException('Category not found');
         }
 
         return $this->buildCategory($row);

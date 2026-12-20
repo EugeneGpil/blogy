@@ -19,12 +19,9 @@ final class ArticlePageTask
     ) {
     }
 
-    public function run(string $slug): ?ArticlePage
+    public function run(string $slug): ArticlePage
     {
-        $article = $this->articleRepository->findBySlug($slug);
-        if ($article === null) {
-            return null;
-        }
+        $article = $this->articleRepository->findBySlugOrFail($slug);
 
         $categories = $this->categoryRepository->findByArticleId($article->id);
         if ($categories === []) {

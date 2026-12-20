@@ -59,6 +59,11 @@ final readonly class Request
         return $this->slug;
     }
 
+    public function getRequiredSlug(): string
+    {
+        return $this->slug ?? throw new NotFoundException();
+    }
+
     public function getString(string $name): ?string
     {
         $raw = $this->query[$name] ?? null;

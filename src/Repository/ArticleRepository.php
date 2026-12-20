@@ -12,6 +12,7 @@ use App\Models\ArticleDetail;
 use App\Models\Category;
 use App\Models\CategoryLatestArticles;
 use App\Ship\Database\Database;
+use App\Ship\Http\NotFoundException;
 use InvalidArgumentException;
 
 final class ArticleRepository
@@ -42,7 +43,7 @@ final class ArticleRepository
         return $this->database->execute('UPDATE articles SET views = views + 1 WHERE id = ?', [$id]);
     }
 
-    public function findBySlug(string $slug): ?ArticleDetail
+    public function findBySlugOrFail(string $slug): ArticleDetail
     {
         $row = $this->database->fetchOne(
             'SELECT a.id, a.slug, a.title, a.announce, a.content, a.views,
@@ -54,7 +55,7 @@ final class ArticleRepository
             [$slug],
         );
         if ($row === null) {
-            return null;
+            throw new NotFoundException('Article not found');
         }
 
         return $this->articleFactory->createDetail($row);

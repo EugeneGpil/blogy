@@ -8,6 +8,7 @@ use App\Action\ShowArticleAction;
 use App\Models\ArticleQuery;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
+use App\Ship\Http\NotFoundException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Ship\Database\DatabaseTestCase;
 
@@ -27,15 +28,17 @@ final class ShowArticleActionTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_returns_null_and_updates_nothing_for_an_unknown_slug(): void
+    public function it_throws_not_found_and_updates_nothing_for_an_unknown_slug(): void
     {
         $id = $this->insertArticleWith('A', 'a', 'c', 5);
 
-        $page = $this->action->run(new ArticleQuery('no-such-article', true));
-
-        $this->assertNull($page);
-        $this->assertSame(5, $this->views($id));
-        $this->assertCount(1, $this->log->entries());
+        try {
+            $this->action->run(new ArticleQuery('no-such-article', true));
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertSame(5, $this->views($id));
+            $this->assertCount(1, $this->log->entries());
+        }
     }
 
     #[Test]
@@ -45,7 +48,6 @@ final class ShowArticleActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new ArticleQuery($this->readArticleSlug($id), true));
 
-        $this->assertNotNull($page);
         $this->assertSame(10, $page->article->views);
         $this->assertSame(11, $this->views($id));
         $this->assertCount(4, $this->log->entries());
@@ -60,8 +62,6 @@ final class ShowArticleActionTest extends DatabaseTestCase
         $first = $this->action->run(new ArticleQuery($slug, true));
         $second = $this->action->run(new ArticleQuery($slug, true));
 
-        $this->assertNotNull($first);
-        $this->assertNotNull($second);
         $this->assertSame(7, $first->article->views);
         $this->assertSame(8, $second->article->views);
         $this->assertSame(9, $this->views($id));
@@ -74,7 +74,6 @@ final class ShowArticleActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new ArticleQuery($this->readArticleSlug($id), false));
 
-        $this->assertNotNull($page);
         $this->assertSame(10, $page->article->views);
         $this->assertSame(10, $this->views($id));
         $this->assertCount(3, $this->log->entries());
@@ -87,7 +86,6 @@ final class ShowArticleActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new ArticleQuery($this->readArticleSlug($id), true));
 
-        $this->assertNotNull($page);
         $this->assertSame([], $page->categories);
         $this->assertSame([], $page->similar);
         $this->assertSame(4, $this->views($id));

@@ -14,6 +14,7 @@ use App\Repository\ArticleRepository;
 use App\Repository\CategoryRepository;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
+use App\Ship\Http\NotFoundException;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -75,9 +76,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 400, 250);
         $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 401, 251);
 
-        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
+        $detail = $this->repository->findBySlugOrFail($this->readArticleSlug($id));
 
-        $this->assertNotNull($detail);
         $this->assertSame($id, $detail->id);
         $this->assertSame('Title X', $detail->title);
         $this->assertSame('Announce X', $detail->announce);
@@ -91,9 +91,14 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_finds_nothing_for_a_missing_article(): void
+    public function it_throws_not_found_for_a_missing_article_after_one_query(): void
     {
-        $this->assertNull($this->repository->findBySlug('missing'));
+        try {
+            $this->repository->findBySlugOrFail('missing');
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertCount(1, $this->log->entries());
+        }
     }
 
     #[Test]
@@ -101,9 +106,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertArticle();
 
-        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
+        $detail = $this->repository->findBySlugOrFail($this->readArticleSlug($id));
 
-        $this->assertNotNull($detail);
         $this->assertNull($detail->publishedAt);
     }
 
@@ -116,9 +120,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($id, $first, '2024-03-04 05:06:07');
         $this->linkArticle($id, $second, '2024-03-04 05:06:07');
 
-        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
+        $detail = $this->repository->findBySlugOrFail($this->readArticleSlug($id));
 
-        $this->assertNotNull($detail);
         $this->assertEquals(new DateTimeImmutable('2024-03-04 05:06:07'), $detail->publishedAt);
     }
 
@@ -127,9 +130,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertArticle();
 
-        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
+        $detail = $this->repository->findBySlugOrFail($this->readArticleSlug($id));
 
-        $this->assertNotNull($detail);
         $this->assertNull($detail->images->desktopModern);
         $this->assertNull($detail->images->desktopFallback);
         $this->assertNull($detail->images->mobileModern);
@@ -142,9 +144,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $id = $this->insertArticle();
         $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 400, 250);
 
-        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
+        $detail = $this->repository->findBySlugOrFail($this->readArticleSlug($id));
 
-        $this->assertNotNull($detail);
         $this->assertEquals(new ImageFile('/uploads/m.webp', 400, 250), $detail->images->mobileModern);
         $this->assertNull($detail->images->desktopModern);
         $this->assertNull($detail->images->desktopFallback);
@@ -159,9 +160,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->insertArticleImage($other, 'desktop.modern', '/uploads/other.webp', 1, 1);
         $this->runQuery("INSERT INTO images (model_type, model_id, variant, path, width, height) VALUES ('category', ?, 'desktop.modern', '/uploads/c.webp', 1, 1)", [$id]);
 
-        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
+        $detail = $this->repository->findBySlugOrFail($this->readArticleSlug($id));
 
-        $this->assertNotNull($detail);
         $this->assertNull($detail->images->desktopModern);
     }
 
@@ -171,9 +171,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $content = str_repeat('0123456789', 8000);
         $id = $this->insertArticleWith('Long', 'a', $content, 0);
 
-        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
+        $detail = $this->repository->findBySlugOrFail($this->readArticleSlug($id));
 
-        $this->assertNotNull($detail);
         $this->assertSame(80000, strlen($detail->content));
         $this->assertSame($content, $detail->content);
     }
@@ -183,9 +182,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertArticleWith('A', 'a', 'c', 7);
 
-        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
+        $detail = $this->repository->findBySlugOrFail($this->readArticleSlug($id));
 
-        $this->assertNotNull($detail);
         $this->assertSame(7, $detail->views);
         $this->assertSame(7, $this->storedViews($id));
     }
@@ -618,7 +616,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $own = $this->categoriesOf($id);
         $calls = [
             fn() => $this->repository->incrementViews($id),
-            fn() => $this->repository->findBySlug($this->readArticleSlug($id)),
+            fn() => $this->repository->findBySlugOrFail($this->readArticleSlug($id)),
             fn() => $this->repository->countByCategory($category),
             fn() => $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 9, 0),
             fn() => $this->repository->findPageByCategory($category, ArticleSort::Views, SortDirection::Desc, 9, 0),

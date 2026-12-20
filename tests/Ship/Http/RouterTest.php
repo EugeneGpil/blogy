@@ -6,6 +6,7 @@ namespace Tests\Ship\Http;
 
 use App\Ship\Http\Controller;
 use App\Ship\Http\ErrorPages;
+use App\Ship\Http\NotFoundException;
 use App\Ship\Http\Request;
 use App\Ship\Http\Response;
 use App\Ship\Http\Router;
@@ -63,24 +64,23 @@ final class RouterTest extends ServiceTestCase
 
     #[Test]
     #[DataProvider('unknownPaths')]
-    public function it_answers_404_for_an_unknown_path(string $path): void
+    public function it_throws_not_found_for_an_unknown_path(string $path): void
     {
-        $response = $this->router()->dispatch(new Request([], 'GET', $path));
-
-        $this->assertSame(404, $response->status);
-        $this->assertStringContainsString('Page not found', $response->body);
-        $this->assertStringContainsString('<header', $response->body, 'the 404 page uses the layout');
-        $this->assertStringStartsWith('text/html', $response->headers['Content-Type']);
-        $this->assertSame([], $this->resolved, 'no controller is built for an unknown path');
+        try {
+            $this->router()->dispatch(new Request([], 'GET', $path));
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertSame([], $this->resolved, 'no controller is built for an unknown path');
+        }
     }
 
     #[Test]
     #[DataProvider('otherMethods')]
-    public function it_answers_404_for_an_unknown_path_with_any_method(string $method): void
+    public function it_throws_not_found_for_an_unknown_path_with_any_method(string $method): void
     {
-        $response = $this->router()->dispatch(new Request([], $method, '/nope'));
+        $this->expectException(NotFoundException::class);
 
-        $this->assertSame(404, $response->status);
+        $this->router()->dispatch(new Request([], $method, '/nope'));
     }
 
     #[Test]
@@ -94,12 +94,14 @@ final class RouterTest extends ServiceTestCase
     }
 
     #[Test]
-    public function it_answers_404_for_the_old_id_url_without_building_a_controller(): void
+    public function it_throws_not_found_for_the_old_id_url_without_building_a_controller(): void
     {
-        $response = $this->router()->dispatch(new Request(['id' => '1'], 'GET', '/category?id=1'));
-
-        $this->assertSame(404, $response->status);
-        $this->assertSame([], $this->resolved);
+        try {
+            $this->router()->dispatch(new Request(['id' => '1'], 'GET', '/category?id=1'));
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertSame([], $this->resolved);
+        }
     }
 
     /**
@@ -138,11 +140,11 @@ final class RouterTest extends ServiceTestCase
     }
 
     #[Test]
-    public function it_answers_404_before_405_for_a_bad_slug_with_another_method(): void
+    public function it_throws_not_found_before_405_for_a_bad_slug_with_another_method(): void
     {
-        $response = $this->router()->dispatch(new Request([], 'POST', '/category/Travel'));
+        $this->expectException(NotFoundException::class);
 
-        $this->assertSame(404, $response->status);
+        $this->router()->dispatch(new Request([], 'POST', '/category/Travel'));
     }
 
     #[Test]
@@ -155,9 +157,11 @@ final class RouterTest extends ServiceTestCase
     }
 
     #[Test]
-    public function it_answers_head_for_an_unknown_path_with_404(): void
+    public function it_throws_not_found_for_head_on_an_unknown_path(): void
     {
-        $this->assertSame(404, $this->router()->dispatch(new Request([], 'HEAD', '/nope'))->status);
+        $this->expectException(NotFoundException::class);
+
+        $this->router()->dispatch(new Request([], 'HEAD', '/nope'));
     }
 
     #[Test]

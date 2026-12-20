@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Controller;
 
+use App\Controller\ArticleController;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
+use App\Ship\Http\ExceptionHandler;
+use App\Ship\Http\NotFoundException;
 use App\Ship\Http\Request;
 use App\Ship\Http\Response;
 use App\Ship\Http\Router;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Ship\Database\DatabaseTestCase;
+use Throwable;
 
 final class ArticleControllerTest extends DatabaseTestCase
 {
@@ -82,6 +86,28 @@ final class ArticleControllerTest extends DatabaseTestCase
         $this->assertStringContainsString('Page not found', $response->body);
         $this->assertStringContainsString('<header', $response->body);
         $this->assertCount(1, $this->log->entries());
+    }
+
+    #[Test]
+    public function it_throws_not_found_for_a_missing_article_after_one_query(): void
+    {
+        try {
+            $this->dispatchRaw(new Request([], 'GET', '/article/no-such-article'));
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertCount(1, $this->log->entries());
+        }
+    }
+
+    #[Test]
+    public function it_throws_not_found_when_the_request_has_no_slug(): void
+    {
+        $container = $this->container();
+        $container->bind(QueryLog::class, fn(): QueryLog => $this->log);
+
+        $this->expectException(NotFoundException::class);
+
+        $container->get(ArticleController::class)->__invoke(new Request([], 'GET', '/article'));
     }
 
     #[Test]
@@ -321,6 +347,18 @@ final class ArticleControllerTest extends DatabaseTestCase
     }
 
     private function dispatch(Request $request): Response
+    {
+        $container = $this->container();
+        $container->bind(QueryLog::class, fn(): QueryLog => $this->log);
+
+        try {
+            return $container->get(Router::class)->dispatch($request);
+        } catch (Throwable $e) {
+            return $container->get(ExceptionHandler::class)->toResponse($e);
+        }
+    }
+
+    private function dispatchRaw(Request $request): Response
     {
         $container = $this->container();
         $container->bind(QueryLog::class, fn(): QueryLog => $this->log);

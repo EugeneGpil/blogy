@@ -8,6 +8,7 @@ use App\Models\ArticleCard;
 use App\Models\Category;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
+use App\Ship\Http\NotFoundException;
 use App\Task\ArticlePageTask;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Ship\Database\DatabaseTestCase;
@@ -28,14 +29,16 @@ final class ArticlePageTaskTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_returns_null_for_an_unknown_slug_after_one_query(): void
+    public function it_throws_not_found_for_an_unknown_slug_after_one_query(): void
     {
         $this->insertArticle('Known');
 
-        $page = $this->task->run('no-such-article');
-
-        $this->assertNull($page);
-        $this->assertCount(1, $this->log->entries());
+        try {
+            $this->task->run('no-such-article');
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertCount(1, $this->log->entries());
+        }
     }
 
     #[Test]
@@ -46,7 +49,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($slug);
 
-        $this->assertNotNull($page);
         $this->assertSame($id, $page->article->id);
         $this->assertSame($slug, $page->article->slug);
         $this->assertSame('Golden River', $page->article->title);
@@ -68,7 +70,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($id));
 
-        $this->assertNotNull($page);
         $this->assertSame(['Alpha', 'Mid', 'Zeta'], array_map(static fn(Category $c): string => $c->name, $page->categories));
         $this->assertSame([$alpha, $mid, $zeta], array_map(static fn(Category $c): int => $c->id, $page->categories));
     }
@@ -92,7 +93,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($subject));
 
-        $this->assertNotNull($page);
         $this->assertSame([$sharesThree, $sharesTwoNew, $sharesTwoOld], $this->ids($page->similar));
     }
 
@@ -109,7 +109,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($subject));
 
-        $this->assertNotNull($page);
         $this->assertSame([$newer, $older], $this->ids($page->similar));
     }
 
@@ -125,7 +124,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($subject));
 
-        $this->assertNotNull($page);
         $this->assertCount(3, $page->similar);
         $this->assertNotContains($subject, $this->ids($page->similar));
     }
@@ -143,7 +141,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($subject));
 
-        $this->assertNotNull($page);
         $this->assertSame([$match], $this->ids($page->similar));
     }
 
@@ -157,7 +154,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($subject));
 
-        $this->assertNotNull($page);
         $this->assertSame([], $page->similar);
     }
 
@@ -170,7 +166,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($id));
 
-        $this->assertNotNull($page);
         $this->assertSame([], $page->categories);
         $this->assertSame([], $page->similar);
         $this->assertCount(2, $this->log->entries(), 'find and categories only');
@@ -194,7 +189,6 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($subject));
 
-        $this->assertNotNull($page);
         $this->assertCount(12, $page->categories);
         $this->assertSame([$viaTenth], $this->ids($page->similar));
     }

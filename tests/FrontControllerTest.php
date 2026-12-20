@@ -21,6 +21,7 @@ final class FrontControllerTest extends DatabaseTestCase
         $_SERVER['REQUEST_METHOD'] = $argv[1];
         $_SERVER['REQUEST_URI'] = $argv[2];
         parse_str((string)parse_url($argv[2], PHP_URL_QUERY), $_GET);
+        ini_set('error_log', __FILE__ . '.log');
         register_shutdown_function(static function (): void {
             $status = http_response_code();
             fwrite(STDERR, (string)json_encode(['status' => $status === false ? 200 : $status]));
@@ -32,8 +33,10 @@ final class FrontControllerTest extends DatabaseTestCase
 
     protected function tearDown(): void
     {
-        if (is_file($this->wrapper)) {
-            unlink($this->wrapper);
+        foreach ([$this->wrapper, $this->wrapper . '.log'] as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
         }
         parent::tearDown();
     }
@@ -82,6 +85,104 @@ final class FrontControllerTest extends DatabaseTestCase
 
             $this->assertSame(404, $status, $uri);
         }
+    }
+
+    #[Test]
+    public function it_answers_404_in_the_layout_for_an_unknown_article_slug(): void
+    {
+        [$status, $body] = $this->request('GET', '/article/unknown-slug');
+
+        $this->assertSame(404, $status);
+        $this->assertStringContainsString('Page not found', $body);
+        $this->assertStringContainsString('<header', $body);
+    }
+
+    #[Test]
+    public function it_answers_404_in_the_layout_for_an_unknown_category_slug(): void
+    {
+        [$status, $body] = $this->request('GET', '/category/unknown-slug');
+
+        $this->assertSame(404, $status);
+        $this->assertStringContainsString('Page not found', $body);
+        $this->assertStringContainsString('<header', $body);
+    }
+
+    #[Test]
+    public function it_answers_404_for_head_on_an_unknown_article_and_counts_no_view(): void
+    {
+        $id = $this->insertArticleWith('Known', 'a', 'c', 5);
+
+        [$status] = $this->request('HEAD', '/article/unknown-slug');
+
+        $this->assertSame(404, $status);
+        $this->assertSame(5, (int)$this->fetchValue('SELECT views FROM articles WHERE id = ?', [$id]));
+    }
+
+    #[Test]
+    public function it_counts_no_view_for_a_get_on_an_unknown_article(): void
+    {
+        $id = $this->insertArticleWith('Known', 'a', 'c', 5);
+
+        [$status] = $this->request('GET', '/article/unknown-slug');
+
+        $this->assertSame(404, $status);
+        $this->assertSame(5, (int)$this->fetchValue('SELECT views FROM articles WHERE id = ?', [$id]));
+    }
+
+    #[Test]
+    public function it_answers_500_in_the_layout_and_logs_when_the_database_is_unreachable(): void
+    {
+        foreach (['/', '/article/any-slug', '/category/any-slug'] as $uri) {
+            [$status, $body] = $this->request('GET', $uri, '0', 'blogy_no_such_database');
+
+            $this->assertSame(500, $status, $uri);
+            $this->assertStringContainsString('Server error', $body, $uri);
+            $this->assertStringNotContainsString('blogy_no_such_database', $body, $uri);
+            $this->assertStringNotContainsString('PDOException', $body, $uri);
+            $this->assertStringContainsString('blogy_no_such_database', (string)file_get_contents($this->wrapper . '.log'), $uri);
+        }
+    }
+
+    #[Test]
+    public function it_shows_no_stack_trace_on_a_500_even_with_debug(): void
+    {
+        [$status, $body] = $this->request('GET', '/', '1', 'blogy_no_such_database');
+
+        $this->assertSame(500, $status);
+        $this->assertStringNotContainsString('Stack trace', $body);
+        $this->assertStringNotContainsString('#0 /', $body);
+    }
+
+    #[Test]
+    public function it_answers_404_for_the_article_paths_without_a_valid_slug(): void
+    {
+        foreach (['/article/Bad_Slug', '/article', '/article/', '/article?id=3'] as $uri) {
+            [$status] = $this->request('GET', $uri);
+
+            $this->assertSame(404, $status, $uri);
+        }
+    }
+
+    #[Test]
+    public function it_answers_405_for_post_to_a_known_article(): void
+    {
+        $slug = $this->readArticleSlug($this->insertArticle('Known'));
+
+        [$status] = $this->request('POST', "/article/$slug");
+
+        $this->assertSame(405, $status);
+    }
+
+    #[Test]
+    public function it_serves_a_known_article_with_200_and_counts_one_view(): void
+    {
+        $id = $this->insertArticleWith('Golden River', 'a', 'c', 5);
+
+        [$status, $body] = $this->request('GET', '/article/' . $this->readArticleSlug($id));
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Golden River', $body);
+        $this->assertSame(6, (int)$this->fetchValue('SELECT views FROM articles WHERE id = ?', [$id]));
     }
 
     #[Test]
@@ -155,13 +256,14 @@ final class FrontControllerTest extends DatabaseTestCase
      * @param string $method
      * @param string $uri
      * @param string $debug
+     * @param string|null $database
      * @return array{0: int, 1: string}
      */
-    private function request(string $method, string $uri, string $debug = '0'): array
+    private function request(string $method, string $uri, string $debug = '0', ?string $database = null): array
     {
         $env = array_map('strval', getenv());
         $env['APP_DEBUG'] = $debug;
-        $env['DB_DATABASE'] = $this->databaseName();
+        $env['DB_DATABASE'] = $database ?? $this->databaseName();
         $root = $this->getPaths()->getRoot();
         $process = proc_open([PHP_BINARY, $this->wrapper, $method, $uri, $root], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root, $env);
         $this->assertIsResource($process);

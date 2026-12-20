@@ -17,13 +17,9 @@ final class ShowArticleAction
     ) {
     }
 
-    public function run(ArticleQuery $query): ?ArticlePage
+    public function run(ArticleQuery $query): ArticlePage
     {
         $page = $this->pageTask->run($query->slug);
-        if ($page === null) {
-            return null;
-        }
-
         if ($query->countsView) {
             $this->articleRepository->incrementViews($page->article->id);
         }

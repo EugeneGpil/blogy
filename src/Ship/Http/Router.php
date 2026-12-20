@@ -64,7 +64,7 @@ final class Router
             return $this->invoke($controllerClass, $request->withSlug($slug));
         }
 
-        return $this->errorPages->buildNotFound();
+        throw new NotFoundException();
     }
 
     /**

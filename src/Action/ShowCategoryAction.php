@@ -26,12 +26,9 @@ final class ShowCategoryAction
     ) {
     }
 
-    public function run(CategoryQuery $query): ?CategoryPage
+    public function run(CategoryQuery $query): CategoryPage
     {
-        $category = $this->categoryRepository->findBySlug($query->slug);
-        if ($category === null) {
-            return null;
-        }
+        $category = $this->categoryRepository->findBySlugOrFail($query->slug);
 
         $total = $this->articleRepository->countByCategory($category->id);
         $pagination = $this->paginator->paginate($total, self::PER_PAGE, $query->page);

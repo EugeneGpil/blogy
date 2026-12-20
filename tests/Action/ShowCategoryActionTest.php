@@ -11,6 +11,7 @@ use App\Models\ArticleCard;
 use App\Models\CategoryQuery;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
+use App\Ship\Http\NotFoundException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Ship\Database\DatabaseTestCase;
 
@@ -30,12 +31,14 @@ final class ShowCategoryActionTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_returns_null_for_a_missing_category_after_one_query(): void
+    public function it_throws_not_found_for_a_missing_category_after_one_query(): void
     {
-        $page = $this->action->run(new CategoryQuery('no-such-category', ArticleSort::Date, SortDirection::Desc, 1));
-
-        $this->assertNull($page);
-        $this->assertCount(1, $this->log->entries());
+        try {
+            $this->action->run(new CategoryQuery('no-such-category', ArticleSort::Date, SortDirection::Desc, 1));
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertCount(1, $this->log->entries());
+        }
     }
 
     #[Test]
@@ -45,7 +48,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('empty', ArticleSort::Date, SortDirection::Desc, 1));
 
-        $this->assertNotNull($page);
         $this->assertSame($category, $page->category->id);
         $this->assertSame('Empty', $page->category->name);
         $this->assertSame([], $page->articles);
@@ -61,7 +63,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('empty', ArticleSort::Views, SortDirection::Asc, 1));
 
-        $this->assertNotNull($page);
         $this->assertSame(SortDirection::Asc, $page->direction);
         $this->assertCount(2, $page->sortLinks);
         $this->assertSame('/category/empty?sort=views&order=asc&page=', $page->pageUrlPrefix);
@@ -75,7 +76,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('php', ArticleSort::Date, SortDirection::Desc, 1));
 
-        $this->assertNotNull($page);
         $this->assertSame(SortDirection::Desc, $page->direction);
         $this->assertSame('/category/php?sort=date&order=desc&page=', $page->pageUrlPrefix);
         $this->assertSame(['Latest', 'Most viewed'], array_map(static fn($link): string => $link->label, $page->sortLinks));
@@ -91,7 +91,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('php', ArticleSort::Date, SortDirection::Desc, 1));
 
-        $this->assertNotNull($page);
         $this->assertSame(array_slice(array_reverse($ids), 0, 12), $this->articleIds($page->articles));
         $this->assertSame(1, $page->pagination->page);
         $this->assertSame(3, $page->pagination->pages);
@@ -107,7 +106,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('php', ArticleSort::Date, SortDirection::Desc, 3));
 
-        $this->assertNotNull($page);
         $this->assertSame(array_slice(array_reverse($ids), 24), $this->articleIds($page->articles));
         $this->assertSame(3, $page->pagination->page);
     }
@@ -120,7 +118,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('php', ArticleSort::Date, SortDirection::Desc, 99));
 
-        $this->assertNotNull($page);
         $this->assertSame(3, $page->pagination->page);
         $this->assertSame(array_slice(array_reverse($ids), 24), $this->articleIds($page->articles));
     }
@@ -133,7 +130,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('php', ArticleSort::Date, SortDirection::Desc, PHP_INT_MAX));
 
-        $this->assertNotNull($page);
         $this->assertSame(2, $page->pagination->page);
         $this->assertCount(1, $page->articles);
     }
@@ -146,7 +142,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('php', ArticleSort::Date, SortDirection::Desc, 1));
 
-        $this->assertNotNull($page);
         $this->assertCount(12, $page->articles);
         $this->assertSame(1, $page->pagination->pages);
     }
@@ -159,7 +154,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('php', ArticleSort::Date, SortDirection::Asc, 1));
 
-        $this->assertNotNull($page);
         $this->assertSame(array_slice($ids, 0, 12), $this->articleIds($page->articles));
     }
 
@@ -175,8 +169,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
         $desc = $this->action->run(new CategoryQuery('php', ArticleSort::Views, SortDirection::Desc, 1));
         $asc = $this->action->run(new CategoryQuery('php', ArticleSort::Views, SortDirection::Asc, 1));
 
-        $this->assertNotNull($desc);
-        $this->assertNotNull($asc);
         $this->assertSame([$high, $low], $this->articleIds($desc->articles));
         $this->assertSame([$low, $high], $this->articleIds($asc->articles));
     }
@@ -191,7 +183,6 @@ final class ShowCategoryActionTest extends DatabaseTestCase
 
         $page = $this->action->run(new CategoryQuery('php', ArticleSort::Date, SortDirection::Desc, 1));
 
-        $this->assertNotNull($page);
         $this->assertSame(array_reverse($mine), $this->articleIds($page->articles));
     }
 

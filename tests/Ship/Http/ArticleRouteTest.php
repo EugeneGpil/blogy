@@ -7,6 +7,7 @@ namespace Tests\Ship\Http;
 use App\Controller\ArticleController;
 use App\Ship\Http\Controller;
 use App\Ship\Http\ErrorPages;
+use App\Ship\Http\NotFoundException;
 use App\Ship\Http\Request;
 use App\Ship\Http\Response;
 use App\Ship\Http\Router;
@@ -52,12 +53,14 @@ final class ArticleRouteTest extends ServiceTestCase
 
     #[Test]
     #[DataProvider('missingPaths')]
-    public function it_answers_404_without_building_a_controller(string $path): void
+    public function it_throws_not_found_without_building_a_controller(string $path): void
     {
-        $response = $this->router()->dispatch(new Request(['id' => '3'], 'GET', $path));
-
-        $this->assertSame(404, $response->status);
-        $this->assertSame([], $this->resolved);
+        try {
+            $this->router()->dispatch(new Request(['id' => '3'], 'GET', $path));
+            $this->fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            $this->assertSame([], $this->resolved);
+        }
     }
 
     /**

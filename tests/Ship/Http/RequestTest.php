@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Ship\Http;
 
+use App\Ship\Http\NotFoundException;
 use App\Ship\Http\Request;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -184,6 +185,22 @@ final class RequestTest extends TestCase
     public function it_has_no_slug_until_one_is_set(): void
     {
         $this->assertNull((new Request([], 'GET', '/category/travel'))->getSlug());
+    }
+
+    #[Test]
+    public function it_returns_the_required_slug_when_one_is_set(): void
+    {
+        $request = (new Request([], 'GET', '/category/travel'))->withSlug('travel');
+
+        $this->assertSame('travel', $request->getRequiredSlug());
+    }
+
+    #[Test]
+    public function it_throws_not_found_for_a_required_slug_when_none_is_set(): void
+    {
+        $this->expectException(NotFoundException::class);
+
+        (new Request([], 'GET', '/category/travel'))->getRequiredSlug();
     }
 
     #[Test]

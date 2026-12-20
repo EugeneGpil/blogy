@@ -1,0 +1,55 @@
+name: Notify
+
+# One place for the Telegram message: it fires when CI or Release finishes, whatever the result.
+# The CI that Release calls is part of the Release run, so it does not send a second message.
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+jobs:
+  telegram:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      # Values arrive as env vars, not inline ${{ }} in the script: an expression is pasted into
+      # the script before the shell sees it, so a branch name or commit title could run as code.
+      - name: Send the Telegram message
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          REF_NAME: ${{ github.event.workflow_run.head_branch }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+          TITLE: ${{ github.event.workflow_run.display_title }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are not set - skipping."
+            exit 0
+          fi
+
+          if [ "$WORKFLOW" = "Release" ]; then
+            what="release $REF_NAME"
+          else
+            what="CI on $REF_NAME"
+          fi
+
+          case "$CONCLUSION" in
+            success)   headline="✅ blogy $what passed" ;;
+            cancelled) headline="⚪ blogy $what cancelled" ;;
+            *)         headline="❌ blogy $what failed" ;;
+          esac
+
+          text="$(printf '%s\n%s %s\n%s' "$headline" "${COMMIT_SHA:0:7}" "$TITLE" "$RUN_URL")"
+          body="$(jq -n --arg chat_id "$TELEGRAM_CHAT_ID" --arg text "$text" '{chat_id: $chat_id, text: $text}')"
+
+          if ! response="$(curl -sS -m 30 -H 'Content-Type: application/json' -d "$body" \
+                "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage")"; then
+            echo "Telegram request failed; leaving the job status untouched."
+            exit 0
+          fi
+
+          printf '%s' "$response" | jq -e '.ok' >/dev/null || echo "Telegram rejected the message: $response"

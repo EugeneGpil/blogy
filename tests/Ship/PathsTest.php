@@ -51,6 +51,12 @@ final class PathsTest extends ServiceTestCase
     }
 
     #[Test]
+    public function it_resolves_the_css_file_against_the_root(): void
+    {
+        $this->assertSame('/app/public/css/app.css', $this->makePaths()->getCssFile());
+    }
+
+    #[Test]
     public function it_resolves_the_real_templates_folder_to_an_existing_directory(): void
     {
         $this->assertDirectoryExists($this->getService(Paths::class)->getTemplatesDirectory());
@@ -81,6 +87,7 @@ final class PathsTest extends ServiceTestCase
             templatesFolder: 'templates',
             compileFolder: 'var/smarty/compile',
             uploadsFolder: 'public/uploads',
+            cssFile: 'public/css/app.css',
         );
     }
 }

@@ -10,6 +10,8 @@ use Smarty\Smarty;
 
 final class View
 {
+    private const ABSENT_MODIFIED_AT = 0;
+
     private readonly Smarty $smarty;
 
     public function __construct(Paths $paths)
@@ -24,6 +26,7 @@ final class View
         $this->smarty->setCompileDir($compileDirectory);
         $this->smarty->setEscapeHtml(true);
         $this->smarty->setCaching(Smarty::CACHING_OFF);
+        $this->smarty->assign('cssModifiedAt', $this->readCssModifiedAt($paths));
     }
 
     public function render(string $templateFile, ?Page $page = null): string
@@ -34,5 +37,15 @@ final class View
         }
 
         return $smartyTemplate->fetch();
+    }
+
+    private function readCssModifiedAt(Paths $paths): int
+    {
+        $cssFile = $paths->getCssFile();
+        if (!is_file($cssFile)) {
+            return self::ABSENT_MODIFIED_AT;
+        }
+
+        return (int)filemtime($cssFile);
     }
 }

@@ -12,6 +12,7 @@ final readonly class Paths
         private string $templatesFolder,
         private string $compileFolder,
         private string $uploadsFolder,
+        private string $cssFile,
     ) {
     }
 
@@ -38,6 +39,11 @@ final readonly class Paths
     public function getUploadsDirectory(): string
     {
         return $this->resolvePath($this->uploadsFolder);
+    }
+
+    public function getCssFile(): string
+    {
+        return $this->resolvePath($this->cssFile);
     }
 
     public function resolvePath(string $relative): string

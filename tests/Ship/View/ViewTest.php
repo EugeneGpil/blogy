@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Ship\View;
 
 use App\Models\HomePage;
+use App\Ship\Paths;
 use App\Ship\View\Page;
 use App\Ship\View\View;
 use PHPUnit\Framework\Attributes\Test;
@@ -128,12 +129,66 @@ final class ViewTest extends ServiceTestCase
         $this->assertStringContainsString('<header', $html);
         $this->assertStringContainsString('<main', $html);
         $this->assertStringContainsString('<footer', $html);
-        $this->assertStringContainsString('href="/css/app.css"', $html);
+        $this->assertStringContainsString('href="/css/app.css?v=', $html);
         $this->assertStringContainsString('href="/"', $html);
         $this->assertStringContainsString('Blogy.', $html);
         $this->assertStringContainsString('Copyright', $html);
         $this->assertStringContainsString(date('Y'), $html);
         $this->assertStringNotContainsString('style=', $html);
+    }
+
+    #[Test]
+    public function it_appends_the_css_file_mtime_as_the_version(): void
+    {
+        $css = $this->temporaryDirectory() . '/app.css';
+        file_put_contents($css, 'a{}');
+        touch($css, 1700000000);
+
+        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([]));
+
+        $this->assertStringContainsString('<link rel="stylesheet" href="/css/app.css?v=1700000000">', $html);
+    }
+
+    #[Test]
+    public function it_changes_the_version_when_the_css_file_changes(): void
+    {
+        $css = $this->temporaryDirectory() . '/app.css';
+        file_put_contents($css, 'a{}');
+        touch($css, 1700000000);
+        $this->homeViewWithCss($css)->render('home.tpl', new HomePage([]));
+
+        touch($css, 1800000000);
+        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([]));
+
+        $this->assertStringContainsString('app.css?v=1800000000"', $html);
+    }
+
+    #[Test]
+    public function it_uses_version_zero_when_the_css_file_is_missing(): void
+    {
+        $css = $this->temporaryDirectory() . '/missing.css';
+
+        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([]));
+
+        $this->assertStringContainsString('<link rel="stylesheet" href="/css/app.css?v=0">', $html);
+    }
+
+    private function homeViewWithCss(string $cssAbsolutePath): View
+    {
+        $container = $this->newContainer();
+        $templates = ltrim($this->getService(Paths::class)->getTemplatesDirectory(), '/');
+        $compile = ltrim($this->temporaryDirectory() . '/compile', '/');
+        $css = ltrim($cssAbsolutePath, '/');
+        $container->bind(Paths::class, static fn(): Paths => new Paths(
+            root: '/',
+            migrationsFolder: 'migrations',
+            templatesFolder: $templates,
+            compileFolder: $compile,
+            uploadsFolder: 'public/uploads',
+            cssFile: $css,
+        ));
+
+        return $container->get(View::class);
     }
 
     private function fixtureView(): View

@@ -60,6 +60,7 @@ abstract class ServiceTestCase extends TestCase
             templatesFolder: $templatesFolder,
             compileFolder: $compileFolder,
             uploadsFolder: 'public/uploads',
+            cssFile: 'public/css/app.css',
         ));
     }
 

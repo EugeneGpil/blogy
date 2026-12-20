@@ -54,7 +54,7 @@ final class FrontControllerTest extends ServiceTestCase
         $this->assertStringContainsString('<main', $body);
         $this->assertStringContainsString('<footer', $body);
         $this->assertStringContainsString('Blogy', $body);
-        $this->assertStringContainsString('href="/css/app.css"', $body);
+        $this->assertStringContainsString('href="/css/app.css?v=', $body);
         $this->assertStringContainsString('Copyright', $body);
         $this->assertStringContainsString(date('Y'), $body);
         $this->assertStringNotContainsString('style=', $body);

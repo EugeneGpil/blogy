@@ -84,6 +84,30 @@ final class ContainerFactoryTest extends ServiceTestCase
     }
 
     #[Test]
+    public function it_refuses_a_paths_config_without_the_css_key(): void
+    {
+        $root = $this->temporaryRoot(
+            commands: '[]',
+            schedule: '[]',
+            paths: "['migrations' => 'm', 'templates' => 't', 'compile' => 'c', 'uploads' => 'u']",
+        );
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('config/paths.php must define "css"');
+        (new ContainerFactory($root))->create();
+    }
+
+    #[Test]
+    public function it_resolves_the_css_file_from_the_config(): void
+    {
+        $root = $this->temporaryRoot(commands: '[]', schedule: '[]');
+
+        $paths = (new ContainerFactory($root))->create()->get(Paths::class);
+
+        $this->assertSame("$root/pub/app.css", $paths->getCssFile());
+    }
+
+    #[Test]
     public function it_builds_the_view_from_the_real_config(): void
     {
         $this->assertInstanceOf(View::class, $this->loadContainer()->get(View::class));
@@ -217,7 +241,7 @@ final class ContainerFactoryTest extends ServiceTestCase
         }
     }
 
-    private function temporaryRoot(string $commands, string $schedule, string $paths = "['migrations' => 'migrations', 'templates' => 'tpl', 'compile' => 'var/compile', 'uploads' => 'up']", string $routes = '[]'): string
+    private function temporaryRoot(string $commands, string $schedule, string $paths = "['migrations' => 'migrations', 'templates' => 'tpl', 'compile' => 'var/compile', 'uploads' => 'up', 'css' => 'pub/app.css']", string $routes = '[]'): string
     {
         $root = sys_get_temp_dir() . '/blogy_root_' . getmypid() . '_' . bin2hex(random_bytes(3));
         mkdir("$root/config", 0777, true);

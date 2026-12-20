@@ -31,12 +31,14 @@ final class ContainerFactory
         $templatesFolder = $relativePaths['templates'] ?? throw new LogicException('config/paths.php must define "templates"');
         $compileFolder = $relativePaths['compile'] ?? throw new LogicException('config/paths.php must define "compile"');
         $uploadsFolder = $relativePaths['uploads'] ?? throw new LogicException('config/paths.php must define "uploads"');
+        $cssFile = $relativePaths['css'] ?? throw new LogicException('config/paths.php must define "css"');
         $paths = new Paths(
             root: $this->root,
             migrationsFolder: $migrationsFolder,
             templatesFolder: $templatesFolder,
             compileFolder: $compileFolder,
             uploadsFolder: $uploadsFolder,
+            cssFile: $cssFile,
         );
         $commands = require $paths->resolvePath('config/commands.php');
         $schedule = require $paths->resolvePath('config/schedule.php');

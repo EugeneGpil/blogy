@@ -8,4 +8,5 @@ return [
     'templates' => 'templates',
     'compile' => 'var/smarty/compile',
     'uploads' => 'public/uploads',
+    'css' => 'public/css/app.css',
 ];

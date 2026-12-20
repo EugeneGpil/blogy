@@ -298,22 +298,24 @@ final class HomeControllerTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_renders_at_most_three_cards_per_category_and_all_categories(): void
+    public function it_renders_at_most_four_cards_per_category_and_all_categories(): void
     {
         $first = $this->insertCategory('First');
         $second = $this->insertCategory('Second');
-        foreach ([1, 2, 3, 4] as $n) {
+        foreach ([1, 2, 3, 4, 5] as $n) {
             $this->linkArticle($this->insertArticle("first-$n"), $first, '2024-01-0' . $n . ' 00:00:00');
             $this->linkArticle($this->insertArticle("second-$n"), $second, '2024-01-0' . $n . ' 00:00:00');
         }
 
         $body = $this->get()->body;
 
-        $this->assertSame(6, substr_count($body, 'class="article-card '));
+        $this->assertSame(8, substr_count($body, 'class="article-card '));
         $this->assertStringNotContainsString('first-1', $body);
         $this->assertStringNotContainsString('second-1', $body);
-        $this->assertStringContainsString('first-4', $body);
-        $this->assertStringContainsString('second-4', $body);
+        $this->assertStringContainsString('first-2', $body);
+        $this->assertStringContainsString('second-2', $body);
+        $this->assertStringContainsString('first-5', $body);
+        $this->assertStringContainsString('second-5', $body);
     }
 
     private function assertPlaceholderCard(string $body, int $articleId, string $title): void

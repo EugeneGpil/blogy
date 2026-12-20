@@ -7,6 +7,18 @@
 
     &__item {
         min-width: 0;
+
+        &:nth-child(4) {
+            display: none;
+
+            @media (min-width: (bp.$md4 + px)) {
+                display: flex;
+            }
+
+            @media (min-width: (bp.$md2 + px)) {
+                display: none;
+            }
+        }
     }
 
     @media (min-width: (bp.$md4 + px)) {

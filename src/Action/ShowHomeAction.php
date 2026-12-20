@@ -10,7 +10,7 @@ use App\Repository\CategoryRepository;
 
 final class ShowHomeAction
 {
-    private const int SECTION_ARTICLE_COUNT = 3;
+    private const int SECTION_ARTICLE_COUNT = 4;
 
     private const int CATEGORY_LIMIT = 20;
 

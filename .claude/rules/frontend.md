@@ -24,8 +24,9 @@
 - When one block sits inside another, put both classes on one element (`article-card article-grid__item`), not a
   context selector. State goes in modifiers (`sort__link--active`, `pagination__link--current`).
 - JS hooks, if any, use `data-*` attributes, never BEM classes.
-- Grid: 1 column on mobile, 2 from 576px, 3 from 992px. Colours: dark slate header and footer (about `#36566b`),
-  dark-blue titles, grey text, underlined links.
+- Grid: 3 cards in 1 column below 576px, 4 cards in 2 columns from 576px to 991px, 3 cards in 3 columns from 992px;
+  the 4th card is hidden by `&__item:nth-child(4)` outside 576-991px, never 4 columns.
+- Colours: dark slate header and footer (about `#36566b`), dark-blue titles, grey text, underlined links.
 
 ## Blocks
 

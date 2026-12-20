@@ -37,7 +37,7 @@ final class ShowHomeActionTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_shows_three_newest_articles_per_category_ordered_by_category_id_with_two_queries(): void
+    public function it_shows_four_newest_articles_per_category_ordered_by_category_id_with_two_queries(): void
     {
         $first = $this->insertCategory('First');
         $second = $this->insertCategory('Second');
@@ -52,9 +52,35 @@ final class ShowHomeActionTest extends DatabaseTestCase
         $page = $this->action->run();
 
         $this->assertSame([$first, $second], $this->categoryIds($page->sections));
-        $this->assertSame([$ids[5], $ids[4], $ids[3]], $this->articleIds($page->sections[0]));
+        $this->assertSame([$ids[5], $ids[4], $ids[3], $ids[2]], $this->articleIds($page->sections[0]));
         $this->assertSame([$single], $this->articleIds($page->sections[1]));
         $this->assertCount(2, $this->log->entries());
+    }
+
+    #[Test]
+    public function it_shows_all_articles_of_a_category_with_exactly_four(): void
+    {
+        $category = $this->insertCategory('PHP');
+        foreach ([1, 2, 3, 4] as $day) {
+            $this->linkArticle($this->insertArticle("a$day"), $category, "2024-01-0$day 00:00:00");
+        }
+
+        $page = $this->action->run();
+
+        $this->assertCount(4, $page->sections[0]->articles);
+    }
+
+    #[Test]
+    public function it_shows_three_articles_of_a_category_with_three(): void
+    {
+        $category = $this->insertCategory('PHP');
+        foreach ([1, 2, 3] as $day) {
+            $this->linkArticle($this->insertArticle("a$day"), $category, "2024-01-0$day 00:00:00");
+        }
+
+        $page = $this->action->run();
+
+        $this->assertCount(3, $page->sections[0]->articles);
     }
 
     #[Test]

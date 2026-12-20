@@ -1,0 +1,50 @@
+.article-card {
+    display: flex;
+    flex-direction: column;
+
+    &__image-link {
+        display: block;
+    }
+
+    &__image {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        border-radius: var(--radius);
+    }
+
+    &__body {
+        padding-top: var(--gap-medium);
+    }
+
+    &__title {
+        margin: 0 0 var(--gap-small);
+        font-size: var(--text-medium);
+        font-weight: 600;
+        color: var(--color-title);
+    }
+
+    &__title-link {
+        color: var(--color-title);
+        text-decoration: none;
+    }
+
+    &__date {
+        display: block;
+        margin-bottom: var(--gap-small);
+        font-size: var(--text-small);
+        color: var(--color-muted);
+    }
+
+    &__description {
+        margin: 0 0 var(--gap-small);
+        color: var(--color-text);
+    }
+
+    &__more {
+        color: var(--color-link);
+        text-decoration: underline;
+    }
+}

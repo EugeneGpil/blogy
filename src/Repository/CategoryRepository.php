@@ -48,6 +48,24 @@ final class CategoryRepository
     }
 
     /**
+     * @param int $limit
+     * @return list<Category>
+     */
+    public function findWithArticles(int $limit): array
+    {
+        $rows = $this->database->fetchAll(
+            'SELECT c.id, c.name, c.slug, c.description
+            FROM categories c
+            WHERE EXISTS (SELECT 1 FROM article_category ac WHERE ac.category_id = c.id)
+            ORDER BY c.id
+            LIMIT ?',
+            [$limit],
+        );
+
+        return array_map($this->buildCategory(...), $rows);
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private function buildCategory(array $row): Category

@@ -6,9 +6,9 @@ namespace App\Repository;
 
 use App\Enum\ArticleSort;
 use App\Factory\ArticleFactory;
-use App\Factory\CategoryFactory;
 use App\Models\ArticleCard;
 use App\Models\ArticleDetail;
+use App\Models\Category;
 use App\Models\CategoryLatestArticles;
 use App\Ship\Database\Database;
 
@@ -32,7 +32,6 @@ final class ArticleRepository
     public function __construct(
         private readonly Database $database,
         private readonly ArticleFactory $articleFactory,
-        private readonly CategoryFactory $categoryFactory,
     ) {
     }
 
@@ -131,45 +130,51 @@ final class ArticleRepository
     }
 
     /**
+     * @param list<Category> $categories
      * @param int $perCategory
      * @return list<CategoryLatestArticles>
      */
-    public function findLatestPerCategory(int $perCategory): array
+    public function findLatestByCategories(array $categories, int $perCategory): array
     {
+        if ($categories === []) {
+            return [];
+        }
+
+        $branch = '(SELECT category_id, article_id, published_at
+            FROM article_category
+            WHERE category_id = ?
+            ORDER BY published_at DESC, article_id DESC
+            LIMIT ?)';
+        $params = [];
+        foreach ($categories as $category) {
+            $params[] = $category->id;
+            $params[] = $perCategory;
+        }
+
         $rows = $this->database->fetchAll(
-            'SELECT c.id AS category_id, c.name AS category_name, c.slug AS category_slug,
-                c.description AS category_description,
-                a.id, a.title, a.announce, r.published_at,
+            'SELECT r.category_id, a.id, a.title, a.announce, r.published_at,
                 ' . self::IMAGE_COLUMNS . '
             FROM (
-                SELECT category_id, article_id, published_at,
-                    ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY published_at DESC, article_id DESC) AS rn
-                FROM article_category
+                ' . implode(' UNION ALL ', array_fill(0, count($categories), $branch)) . '
             ) r
-            JOIN categories c ON c.id = r.category_id
             JOIN articles a ON a.id = r.article_id
             ' . self::IMAGE_JOINS . '
-            WHERE r.rn <= ?
-            ORDER BY c.id, r.rn',
-            [$perCategory],
+            ORDER BY r.category_id, r.published_at DESC, r.article_id DESC',
+            $params,
         );
 
-        $groups = [];
-        $cards = [];
+        $cardsByCategory = [];
         foreach ($rows as $row) {
-            $categoryId = (int)$row['category_id'];
-            $groups[$categoryId] ??= $this->categoryFactory->create(
-                $categoryId,
-                (string)$row['category_name'],
-                (string)$row['category_slug'],
-                (string)$row['category_description'],
-            );
-            $cards[$categoryId][] = $this->articleFactory->createCard($row);
+            $cardsByCategory[(int)$row['category_id']][] = $this->articleFactory->createCard($row);
         }
 
         $result = [];
-        foreach ($groups as $categoryId => $category) {
-            $result[] = new CategoryLatestArticles($category, $cards[$categoryId]);
+        foreach ($categories as $category) {
+            if (!isset($cardsByCategory[$category->id])) {
+                continue;
+            }
+
+            $result[] = new CategoryLatestArticles($category, $cardsByCategory[$category->id]);
         }
 
         return $result;

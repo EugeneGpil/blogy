@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Ship\View;
 
+use App\Models\HomePage;
 use App\Ship\View\Page;
 use App\Ship\View\View;
 use PHPUnit\Framework\Attributes\Test;
@@ -122,7 +123,7 @@ final class ViewTest extends ServiceTestCase
     #[Test]
     public function it_renders_the_home_template_inside_the_layout(): void
     {
-        $html = $this->getService(View::class)->render('home.tpl');
+        $html = $this->getService(View::class)->render('home.tpl', new HomePage([]));
 
         $this->assertStringContainsString('<header', $html);
         $this->assertStringContainsString('<main', $html);

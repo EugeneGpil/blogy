@@ -45,7 +45,7 @@ final class FrontControllerTest extends ServiceTestCase
     }
 
     #[Test]
-    public function it_serves_the_temporary_home_stub(): void
+    public function it_serves_the_home_page_inside_the_layout(): void
     {
         [$status, $body] = $this->request('GET', '/');
 
@@ -107,7 +107,7 @@ final class FrontControllerTest extends ServiceTestCase
     }
 
     #[Test]
-    public function it_serves_the_home_stub_whatever_the_query_string_holds(): void
+    public function it_serves_the_home_page_whatever_the_query_string_holds(): void
     {
         [$status, $body] = $this->request('GET', '/?id[]=1&page=1%0A&x=%00');
 

@@ -9,6 +9,7 @@ use App\Models\ArticleCard;
 use App\Models\CategoryLatestArticles;
 use App\Models\ImageFile;
 use App\Repository\ArticleRepository;
+use App\Repository\CategoryRepository;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
 use DateTimeImmutable;
@@ -17,6 +18,8 @@ use Tests\Ship\Database\DatabaseTestCase;
 
 final class ArticleRepositoryTest extends DatabaseTestCase
 {
+    private const int CATEGORY_LIMIT = 20;
+
     private ArticleRepository $repository;
     private RecordingQueryLog $log;
 
@@ -439,7 +442,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($a4, $first, '2024-01-04 00:00:00');
         $this->linkArticle($b1, $second, '2024-01-01 00:00:00');
 
-        $groups = $this->repository->findLatestPerCategory(3);
+        $groups = $this->findLatestPerCategory(3);
 
         $this->assertCount(2, $groups);
         $this->assertSame($first, $groups[0]->category->id);
@@ -457,7 +460,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($low, $category, '2024-01-01 00:00:00');
         $this->linkArticle($high, $category, '2024-01-01 00:00:00');
 
-        $groups = $this->repository->findLatestPerCategory(1);
+        $groups = $this->findLatestPerCategory(1);
 
         $this->assertSame([$high], $this->ids($groups[0]->articles));
     }
@@ -471,7 +474,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($shared, $first, '2024-01-01 00:00:00');
         $this->linkArticle($shared, $second, '2024-01-01 00:00:00');
 
-        $groups = $this->repository->findLatestPerCategory(3);
+        $groups = $this->findLatestPerCategory(3);
 
         $this->assertCount(2, $groups);
         $this->assertSame([$shared], $this->ids($groups[0]->articles));
@@ -485,7 +488,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $filled = $this->insertCategory('Filled');
         $this->linkArticle($this->insertArticle(), $filled, '2024-01-01 00:00:00');
 
-        $groups = $this->repository->findLatestPerCategory(3);
+        $groups = $this->findLatestPerCategory(3);
 
         $this->assertCount(1, $groups);
         $this->assertSame($filled, $groups[0]->category->id);
@@ -494,7 +497,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     #[Test]
     public function it_returns_no_latest_groups_without_data(): void
     {
-        $this->assertSame([], $this->repository->findLatestPerCategory(3));
+        $this->assertSame([], $this->findLatestPerCategory(3));
     }
 
     #[Test]
@@ -503,7 +506,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->insertCategory('Empty');
         $this->insertArticle();
 
-        $this->assertSame([], $this->repository->findLatestPerCategory(3));
+        $this->assertSame([], $this->findLatestPerCategory(3));
     }
 
     #[Test]
@@ -512,7 +515,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $category = $this->insertCategory('PHP', 'php-slug');
         $this->linkArticle($this->insertArticle(), $category, '2024-01-01 00:00:00');
 
-        $groups = $this->repository->findLatestPerCategory(3);
+        $groups = $this->findLatestPerCategory(3);
 
         $this->assertInstanceOf(CategoryLatestArticles::class, $groups[0]);
         $this->assertSame($category, $groups[0]->category->id);
@@ -529,7 +532,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($id, $category, '2024-06-07 08:09:10');
         $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 400, 250);
 
-        $groups = $this->repository->findLatestPerCategory(3);
+        $groups = $this->findLatestPerCategory(3);
 
         $card = $groups[0]->articles[0];
         $this->assertSame('T', $card->title);
@@ -548,6 +551,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($id, $category, '2024-01-01 00:00:00');
         $this->linkArticle($other, $category, '2024-01-02 00:00:00');
 
+        $categories = $this->container()->get(CategoryRepository::class)->findWithArticles(self::CATEGORY_LIMIT);
         $calls = [
             fn() => $this->repository->incrementViews($id),
             fn() => $this->repository->findById($id),
@@ -555,7 +559,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
             fn() => $this->repository->findPageByCategory($category, ArticleSort::Date, 9, 0),
             fn() => $this->repository->findPageByCategory($category, ArticleSort::Views, 9, 0),
             fn() => $this->repository->findSimilar($id, 3),
-            fn() => $this->repository->findLatestPerCategory(3),
+            fn() => $this->repository->findLatestByCategories($categories, 3),
         ];
 
         foreach ($calls as $position => $call) {
@@ -635,7 +639,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->insertArticleImage($id, 'mobile.fallback', '/img/mf.jpg', 400, 250);
 
         $this->assertCount(1, $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0));
-        $this->assertCount(1, $this->repository->findLatestPerCategory(3)[0]->articles);
+        $this->assertCount(1, $this->findLatestPerCategory(3)[0]->articles);
     }
 
     #[Test]
@@ -650,7 +654,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($b, $first, '2024-01-02 00:00:00');
         $this->linkArticle($c, $second, '2024-01-03 00:00:00');
 
-        $groups = $this->repository->findLatestPerCategory(50);
+        $groups = $this->findLatestPerCategory(50);
 
         $this->assertCount(2, $groups);
         $this->assertSame([$b, $a], $this->ids($groups[0]->articles));
@@ -663,7 +667,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $category = $this->insertCategory('PHP');
         $this->linkArticle($this->insertArticle('a'), $category, '2024-01-01 00:00:00');
 
-        $this->assertSame([], $this->repository->findLatestPerCategory(0));
+        $this->assertSame([], $this->findLatestPerCategory(0));
     }
 
     #[Test]
@@ -719,9 +723,65 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->assertCount(201, $ids);
     }
 
+    #[Test]
+    public function it_finds_no_latest_articles_for_no_categories_without_a_query(): void
+    {
+        $this->linkArticle($this->insertArticle(), $this->insertCategory('PHP'), '2024-01-01 00:00:00');
+        $before = count($this->log->entries());
+
+        $this->assertSame([], $this->repository->findLatestByCategories([], 3));
+        $this->assertCount($before, $this->log->entries());
+    }
+
+    #[Test]
+    public function it_omits_a_category_given_without_any_article(): void
+    {
+        $filled = $this->insertCategory('Filled');
+        $this->linkArticle($this->insertArticle(), $filled, '2024-01-01 00:00:00');
+        $bare = $this->insertCategory('Bare');
+        $categories = $this->container()->get(CategoryRepository::class)->findWithArticles(self::CATEGORY_LIMIT);
+        $categories[] = new \App\Models\Category($bare, 'Bare', 'bare', 'About Bare');
+
+        $groups = $this->repository->findLatestByCategories($categories, 3);
+
+        $this->assertCount(1, $groups);
+        $this->assertSame($filled, $groups[0]->category->id);
+    }
+
+    #[Test]
+    public function it_caps_each_category_at_the_limit_when_dates_tie_across_categories(): void
+    {
+        $first = $this->insertCategory('First');
+        $second = $this->insertCategory('Second');
+        $expected = [];
+        for ($n = 1; $n <= 5; $n++) {
+            $article = $this->insertArticle("a$n");
+            $this->linkArticle($article, $first, '2024-01-01 00:00:00');
+            $this->linkArticle($article, $second, '2024-01-01 00:00:00');
+            $expected[] = $article;
+        }
+        $newestThree = array_reverse(array_slice($expected, 2));
+
+        $groups = $this->findLatestPerCategory(3);
+
+        $this->assertSame($newestThree, $this->ids($groups[0]->articles));
+        $this->assertSame($newestThree, $this->ids($groups[1]->articles));
+    }
+
     private function storedViews(int $id): int
     {
         return (int)$this->fetchValue('SELECT views FROM articles WHERE id = ?', [$id]);
+    }
+
+    /**
+     * @param int $perCategory
+     * @return list<CategoryLatestArticles>
+     */
+    private function findLatestPerCategory(int $perCategory): array
+    {
+        $categories = $this->container()->get(CategoryRepository::class)->findWithArticles(self::CATEGORY_LIMIT);
+
+        return $this->repository->findLatestByCategories($categories, $perCategory);
     }
 
     /**

@@ -114,4 +114,41 @@ final class CategoryRepositoryTest extends DatabaseTestCase
         $this->repository->findByArticleId($article);
         $this->assertCount(2, $this->log->entries());
     }
+
+    #[Test]
+    public function it_finds_no_categories_with_articles_in_an_empty_database(): void
+    {
+        $this->assertSame([], $this->repository->findWithArticles(20));
+    }
+
+    #[Test]
+    public function it_finds_only_categories_with_articles_ordered_by_id(): void
+    {
+        $first = $this->insertCategory('Zeta');
+        $this->insertCategory('Empty');
+        $third = $this->insertCategory('Alpha');
+        $article = $this->insertArticle();
+        $this->linkArticle($article, $third, '2024-01-01 00:00:00');
+        $this->linkArticle($article, $first, '2024-01-01 00:00:00');
+        $this->linkArticle($this->insertArticle('b'), $first, '2024-01-02 00:00:00');
+
+        $categories = $this->repository->findWithArticles(20);
+
+        $this->assertSame([$first, $third], array_map(static fn(Category $c): int => $c->id, $categories));
+        $this->assertEquals(new Category($first, 'Zeta', 'zeta', 'About Zeta'), $categories[0]);
+    }
+
+    #[Test]
+    public function it_honours_the_limit_of_categories_with_articles(): void
+    {
+        $ids = [];
+        foreach (['A', 'B', 'C'] as $name) {
+            $ids[] = $this->insertCategory($name);
+            $this->linkArticle($this->insertArticle($name), end($ids), '2024-01-01 00:00:00');
+        }
+
+        $categories = $this->repository->findWithArticles(2);
+
+        $this->assertSame(array_slice($ids, 0, 2), array_map(static fn(Category $c): int => $c->id, $categories));
+    }
 }

@@ -1,0 +1,19 @@
+@use '../breakpoints' as bp;
+
+.article-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--gap-large) var(--gap-medium);
+
+    &__item {
+        min-width: 0;
+    }
+
+    @media (min-width: (bp.$md4 + px)) {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    @media (min-width: (bp.$md2 + px)) {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}

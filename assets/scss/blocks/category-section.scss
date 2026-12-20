@@ -1,0 +1,23 @@
+.category-section {
+    margin-bottom: var(--gap-large);
+
+    &__head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: var(--gap-medium);
+    }
+
+    &__title {
+        margin: 0;
+        font-size: var(--text-large);
+        color: var(--color-title);
+        text-transform: uppercase;
+    }
+
+    &__all-link {
+        font-size: var(--text-small);
+        color: var(--color-link);
+        text-decoration: underline;
+    }
+}

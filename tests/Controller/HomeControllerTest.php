@@ -1,0 +1,256 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Controller;
+
+use App\Ship\Http\Request;
+use App\Ship\Http\Response;
+use App\Ship\Http\Router;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Ship\Database\DatabaseTestCase;
+
+final class HomeControllerTest extends DatabaseTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->migrateOk();
+    }
+
+    #[Test]
+    public function it_answers_200_html_with_the_layout(): void
+    {
+        $response = $this->get();
+
+        $this->assertSame(200, $response->status);
+        $this->assertStringStartsWith('text/html', $response->headers['Content-Type']);
+        $this->assertStringContainsString('<header', $response->body);
+        $this->assertStringContainsString('<footer', $response->body);
+    }
+
+    #[Test]
+    public function it_shows_no_articles_yet_for_an_empty_blog(): void
+    {
+        $response = $this->get();
+
+        $this->assertSame(200, $response->status);
+        $this->assertStringContainsString('No articles yet', $response->body);
+    }
+
+    #[Test]
+    public function it_does_not_show_the_empty_message_when_articles_exist(): void
+    {
+        $this->seedOne('Title');
+
+        $this->assertStringNotContainsString('No articles yet', $this->get()->body);
+    }
+
+    #[Test]
+    public function it_shows_the_category_name_uppercased_with_a_view_all_link(): void
+    {
+        $category = $this->insertCategory('Web Dev');
+        $this->linkArticle($this->insertArticle(), $category, '2024-01-01 00:00:00');
+
+        $body = $this->get()->body;
+
+        $this->assertStringContainsString('WEB DEV', $body);
+        $this->assertStringContainsString('View All', $body);
+        $this->assertStringContainsString("href=\"/category?id=$category\"", $body);
+    }
+
+    #[Test]
+    public function it_links_the_card_to_its_article(): void
+    {
+        [$id] = $this->seedOne('Hello');
+
+        $body = $this->get()->body;
+
+        $this->assertStringContainsString("href=\"/article?id=$id\"", $body);
+        $this->assertStringContainsString('Continue Reading', $body);
+        $this->assertStringContainsString('Hello', $body);
+        $this->assertStringContainsString('Announce', $body);
+    }
+
+    #[Test]
+    public function it_escapes_the_article_title(): void
+    {
+        $this->seedOne('A <b>bold</b>');
+
+        $body = $this->get()->body;
+
+        $this->assertStringContainsString('A &lt;b&gt;bold&lt;/b&gt;', $body);
+        $this->assertStringNotContainsString('<b>bold</b>', $body);
+    }
+
+    #[Test]
+    public function it_renders_the_date_as_a_time_element(): void
+    {
+        $this->seedOne('Dated', '2019-07-19 10:00:00');
+
+        $body = $this->get()->body;
+
+        $this->assertStringContainsString('<time', $body);
+        $this->assertStringContainsString('datetime="2019-07-19"', $body);
+        $this->assertStringContainsString('July 19, 2019', $body);
+    }
+
+    #[Test]
+    public function it_renders_a_picture_with_webp_source_lazy_loading_and_sizes(): void
+    {
+        [$id] = $this->seedOne('Pic');
+        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 600, 375);
+        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 600, 375);
+        $this->insertArticleImage($id, 'desktop.modern', '/img/d.webp', 1200, 750);
+        $this->insertArticleImage($id, 'desktop.fallback', '/img/d.jpg', 1200, 750);
+
+        $body = $this->get()->body;
+
+        $this->assertStringContainsString('<picture', $body);
+        $this->assertStringContainsString('type="image/webp"', $body);
+        $this->assertStringContainsString('/img/m.webp', $body);
+        $this->assertStringContainsString('/img/d.webp', $body);
+        $this->assertStringContainsString('media="(min-width: 992px)"', $body);
+        $this->assertStringContainsString('loading="lazy"', $body);
+        $this->assertStringContainsString('alt="Pic"', $body);
+        $this->assertMatchesRegularExpression('/<img[^>]*width="\d+"/', $body);
+        $this->assertMatchesRegularExpression('/<img[^>]*height="\d+"/', $body);
+    }
+
+    #[Test]
+    public function it_escapes_the_image_alt_text(): void
+    {
+        [$id] = $this->seedOne('Say "hi" <i>');
+        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 600, 375);
+
+        $body = $this->get()->body;
+
+        $this->assertStringNotContainsString('<i>', $body);
+        $this->assertStringContainsString('alt="Say &quot;hi&quot; &lt;i&gt;"', $body);
+    }
+
+    #[Test]
+    public function it_renders_a_card_without_images_without_a_picture(): void
+    {
+        $this->seedOne('Bare');
+
+        $body = $this->get()->body;
+
+        $this->assertStringContainsString('Bare', $body);
+        $this->assertStringNotContainsString('<picture', $body);
+    }
+
+    #[Test]
+    public function it_renders_no_inline_styles(): void
+    {
+        $this->seedOne('Plain');
+
+        $this->assertStringNotContainsString('style=', $this->get()->body);
+    }
+
+    #[Test]
+    public function it_serves_head_like_get(): void
+    {
+        $this->seedOne('Head');
+
+        $response = $this->container()->get(Router::class)->dispatch(new Request([], 'HEAD', '/'));
+
+        $this->assertSame(200, $response->status);
+        $this->assertStringContainsString('Head', $response->body);
+    }
+
+    #[Test]
+    public function it_escapes_and_uppercases_a_category_name_with_html_and_multibyte_letters(): void
+    {
+        $category = $this->insertCategory("Caf\u{e9} <u> & co");
+        $this->linkArticle($this->insertArticle(), $category, '2024-01-01 00:00:00');
+
+        $body = $this->get()->body;
+
+        $this->assertStringContainsString("CAF\u{c9} &lt;U&gt; &amp; CO", $body);
+        $this->assertStringNotContainsString('<U>', $body);
+        $this->assertStringNotContainsString('<u>', $body);
+    }
+
+    #[Test]
+    public function it_uses_the_desktop_fallback_as_the_img_when_the_mobile_one_is_missing(): void
+    {
+        [$id] = $this->seedOne('Desk');
+        $this->insertArticleImage($id, 'desktop.fallback', '/img/d.jpg', 1200, 750);
+
+        $body = $this->get()->body;
+
+        $this->assertMatchesRegularExpression('/<img[^>]*src="\/img\/d\.jpg"[^>]*width="1200"[^>]*height="750"/', $body);
+    }
+
+    #[Test]
+    public function it_renders_no_image_link_when_both_fallbacks_are_missing(): void
+    {
+        [$id] = $this->seedOne('Modern only');
+        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 600, 375);
+        $this->insertArticleImage($id, 'desktop.modern', '/img/d.webp', 1200, 750);
+
+        $body = $this->get()->body;
+
+        $this->assertStringNotContainsString('<img', $body);
+        $this->assertStringNotContainsString('<picture', $body);
+        $this->assertStringContainsString('Modern only', $body);
+    }
+
+    #[Test]
+    public function it_puts_the_desktop_sources_before_the_mobile_one_and_the_img_last(): void
+    {
+        [$id] = $this->seedOne('Order');
+        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 600, 375);
+        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 600, 375);
+        $this->insertArticleImage($id, 'desktop.modern', '/img/d.webp', 1200, 750);
+
+        $body = $this->get()->body;
+
+        $desktop = strpos($body, '/img/d.webp');
+        $mobile = strpos($body, 'srcset="/img/m.webp"');
+        $img = strpos($body, '<img');
+        $this->assertNotFalse($desktop);
+        $this->assertNotFalse($mobile);
+        $this->assertLessThan($mobile, $desktop);
+        $this->assertLessThan($img, $mobile);
+    }
+
+    #[Test]
+    public function it_renders_at_most_three_cards_per_category_and_all_categories(): void
+    {
+        $first = $this->insertCategory('First');
+        $second = $this->insertCategory('Second');
+        foreach ([1, 2, 3, 4] as $n) {
+            $this->linkArticle($this->insertArticle("first-$n"), $first, '2024-01-0' . $n . ' 00:00:00');
+            $this->linkArticle($this->insertArticle("second-$n"), $second, '2024-01-0' . $n . ' 00:00:00');
+        }
+
+        $body = $this->get()->body;
+
+        $this->assertSame(6, substr_count($body, 'class="article-card '));
+        $this->assertStringNotContainsString('first-1', $body);
+        $this->assertStringNotContainsString('second-1', $body);
+        $this->assertStringContainsString('first-4', $body);
+        $this->assertStringContainsString('second-4', $body);
+    }
+
+    private function get(): Response
+    {
+        return $this->container()->get(Router::class)->dispatch(new Request([], 'GET', '/'));
+    }
+
+    /**
+     * @param string $title
+     * @param string $publishedAt
+     * @return array{0: int, 1: int}
+     */
+    private function seedOne(string $title, string $publishedAt = '2024-01-01 00:00:00'): array
+    {
+        $category = $this->insertCategory('PHP');
+        $article = $this->insertArticle($title);
+        $this->linkArticle($article, $category, $publishedAt);
+
+        return [$article, $category];
+    }
+}

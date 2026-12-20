@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Controller\HomeStubController;
+use App\Controller\HomeController;
 
 return [
-    '/' => HomeStubController::class,
+    '/' => HomeController::class,
 ];

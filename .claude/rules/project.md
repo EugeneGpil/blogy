@@ -70,7 +70,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 
   | Page | Queries |
   |---|---|
-  | Home | 1 |
+  | Home | 2 |
   | Category | 3 |
   | Article | 4 |
 
@@ -86,16 +86,10 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   A manual run is its own command: `category-views:sync` -> `SyncCategoryViewsCommand` -> `SyncCategoryViewsAction`, with no claim.
 - `bin/console.php` and `public/index.php` are entry points and composition roots: they get services from `App\Ship\Container`,
   print results and hold no SQL. `config/` holds plain arrays only, no code (`commands.php`, `schedule.php`, `paths.php`, `routes.php`); `App\Ship\ContainerFactory` reads them and builds the container, reached through `bin/bootstrap.php` (autoload, then the factory, given the project root as `dirname(__DIR__)`). Paths are absolute: a class that needs one takes `App\Ship\Paths` (built by the factory from the root and `config/paths.php`; `resolvePath('config/x.php')`, `getMigrationsDirectory()`), never `..` segments, `dirname(__DIR__, N)` or a global constant. `bin/console.php` and `public/index.php` require it.
-- Home page: one query grouped in PHP; its shape is settled with EXPLAIN in the home-page step. A `LATERAL` join
-  per category was measured (5 categories, 5000 articles, 6666 links) and does not stop at 3 rows: MySQL read
-
-
-
-
-  
-  all ~1,333 link rows of the category and sorted them, and `FORCE INDEX` did not help. An untested candidate is
-  a `UNION ALL` of one `ORDER BY ... LIMIT 3` per category built in PHP, still one query. Ordering and ties use
-  `article_category.published_at` and `article_category.article_id`.
+- Home page: the first 20 categories by id (`CategoryRepository::findWithArticles`), so the `UNION ALL` stays bounded.
+  Each branch reads exactly 3 rows of `idx_article_category_category_published`. Measured on 5 categories, 5000
+  articles and 6666 links: a `ROW_NUMBER` window ~10.7 ms, a `LATERAL` join ~2.1 ms (it read all ~1,333 link rows of
+  the category and sorted them; `FORCE INDEX` did not help), the `UNION ALL` ~0.2 ms.
 - An article's date lives only on `article_category.published_at`, per link: writers set the same value on every
   link of an article, and an article with no category has no date.
 - Seeder (`db:seed`, `make seed` / `make seed-fresh`): one transaction, statements prepared once and reused, fixed `Mt19937` seed (`--seed`, default 42). Images are drawn before the transaction. `src/Seed/` holds its plain helpers (`LoremGenerator`, `ArticleImageDrawer`, `ArticleImageFiles`), never `run()`.

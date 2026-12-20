@@ -1,0 +1,75 @@
+name: Release
+
+# A release is a pushed tag: git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ['v*']
+
+# Two deploys at once would fight over the release directory and the containers.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/stack
+
+      - name: Start php
+        run: docker compose up -d --no-build --no-deps php
+
+      - name: Install production dependencies
+        run: docker compose exec -T php composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+
+      - name: Build CSS
+        run: make css
+
+      - name: Check the build
+        run: test -f public/css/app.css && test -f vendor/autoload.php
+
+      # git archive leaves out what .gitattributes marks export-ignore; vendor and the CSS are not in git.
+      - name: Assemble the artifact
+        run: |
+          mkdir -p build/release
+          git archive HEAD | tar -x -C build/release
+          cp -r vendor build/release/vendor
+          mkdir -p build/release/public/css
+          cp public/css/app.css build/release/public/css/app.css
+          tar -czf build/release.tar.gz -C build/release .
+          ls -lh build/release.tar.gz
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/release.tar.gz --generate-notes --verify-tag
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+          RELEASE: ${{ github.ref_name }}
+        run: bash deploy/deploy.sh build/release.tar.gz

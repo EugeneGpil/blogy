@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/stack
+
+      - name: Start php and mysql
+        run: docker compose up -d --no-build --wait db php
+
+      - name: Install dependencies
+        run: make composer
+
+      - name: Composer validate
+        run: make validate
+
+      - name: PHP lint
+        run: make lint
+
+      - name: Layering gate
+        run: make check
+
+      - name: Code style
+        run: make cs
+
+      - name: PHPStan
+        run: make stan
+
+      - name: PHPUnit
+        run: make test
+
+      - name: Build CSS
+        run: make css
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color db php

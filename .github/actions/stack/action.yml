@@ -1,0 +1,38 @@
+name: Blogy stack
+description: Write .env and build the repo's own php and node images with the Actions layer cache.
+
+runs:
+  using: composite
+  steps:
+    - name: Write .env
+      shell: bash
+      run: |
+        cp .env.example .env
+        {
+          echo "COMPOSE_PROJECT_NAME=blogy"
+          echo "APP_UID=$(id -u)"
+          echo "APP_GID=$(id -g)"
+        } >> .env
+
+    - uses: docker/setup-buildx-action@v3
+
+    # Compose builds an image only when its name is missing, so the images are built here
+    # (the layer cache survives between runs, compose cannot read it) and loaded under the
+    # name compose looks for: <project>-<service>:latest.
+    - name: Build the php image
+      uses: docker/build-push-action@v6
+      with:
+        context: ./docker/php
+        tags: blogy-php:latest
+        load: true
+        cache-from: type=gha,scope=php
+        cache-to: type=gha,mode=max,scope=php
+
+    - name: Build the node image
+      uses: docker/build-push-action@v6
+      with:
+        context: ./docker/node
+        tags: blogy-node:latest
+        load: true
+        cache-from: type=gha,scope=node
+        cache-to: type=gha,mode=max,scope=node

@@ -244,12 +244,12 @@ final class ArticleControllerTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_renders_three_similar_cards_linking_to_their_article_by_slug(): void
+    public function it_renders_four_similar_cards_linking_to_their_article_by_slug_with_only_the_fourth_spare(): void
     {
         $slug = $this->seedArticle('Main', categories: [['PHP', 'php']]);
         $category = (int)$this->fetchValue("SELECT id FROM categories WHERE slug = 'php'");
         $similarSlugs = [];
-        for ($i = 1; $i <= 4; $i++) {
+        for ($i = 1; $i <= 5; $i++) {
             $id = $this->insertArticle("Sim $i");
             $this->linkArticle($id, $category, "2024-02-0$i 00:00:00");
             $similarSlugs[$i] = $this->readArticleSlug($id);
@@ -258,12 +258,33 @@ final class ArticleControllerTest extends DatabaseTestCase
         $body = $this->get($slug)->body;
 
         $this->assertStringContainsString('similar', $body);
-        $this->assertSame(3, substr_count($body, 'class="article-card '));
-        foreach ([4, 3, 2] as $i) {
+        $this->assertSame(4, substr_count($body, 'class="article-card '));
+        foreach ([5, 4, 3, 2] as $i) {
             $this->assertStringContainsString('href="/article/' . $similarSlugs[$i] . '"', $body);
         }
         $this->assertStringNotContainsString('href="/article/' . $similarSlugs[1] . '"', $body);
         $this->assertStringNotContainsString('href="/article/' . $slug . '"', $body, 'the article never links to itself');
+        $this->assertSame(1, substr_count($body, 'article-grid__item--spare'));
+        // Matches the opening tag of a card: '<article class="article-card article-grid__item">' -> the whole tag
+        preg_match_all('/<article[^>]*class="[^"]*article-card[^"]*"[^>]*>/', $body, $cards);
+        $this->assertCount(4, $cards[0]);
+        $this->assertStringNotContainsString('--spare', $cards[0][0] . $cards[0][1] . $cards[0][2]);
+        $this->assertStringContainsString('article-grid__item--spare', $cards[0][3]);
+    }
+
+    #[Test]
+    public function it_renders_three_similar_cards_without_a_spare_when_only_three_exist(): void
+    {
+        $slug = $this->seedArticle('Main', categories: [['PHP', 'php']]);
+        $category = (int)$this->fetchValue("SELECT id FROM categories WHERE slug = 'php'");
+        for ($i = 1; $i <= 3; $i++) {
+            $this->linkArticle($this->insertArticle("Sim $i"), $category, "2024-02-0$i 00:00:00");
+        }
+
+        $body = $this->get($slug)->body;
+
+        $this->assertSame(3, substr_count($body, 'class="article-card '));
+        $this->assertStringNotContainsString('article-grid__item--spare', $body);
     }
 
     #[Test]

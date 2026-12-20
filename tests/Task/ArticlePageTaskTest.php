@@ -93,7 +93,7 @@ final class ArticlePageTaskTest extends DatabaseTestCase
 
         $page = $this->task->run($this->readArticleSlug($subject));
 
-        $this->assertSame([$sharesThree, $sharesTwoNew, $sharesTwoOld], $this->ids($page->similar));
+        $this->assertSame([$sharesThree, $sharesTwoNew, $sharesTwoOld, $sharesOne], $this->ids($page->similar));
     }
 
     #[Test]
@@ -113,23 +113,23 @@ final class ArticlePageTaskTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_returns_at_most_three_similar_articles_and_never_the_article_itself(): void
+    public function it_returns_at_most_four_similar_articles_and_never_the_article_itself(): void
     {
         $category = $this->insertCategory('One');
         $subject = $this->insertArticle('Subject');
         $this->linkAll($subject, [$category], '2030-01-01 00:00:00');
-        for ($i = 1; $i <= 5; $i++) {
+        for ($i = 1; $i <= 6; $i++) {
             $this->linkAll($this->insertArticle("S$i"), [$category], "2024-01-0$i 00:00:00");
         }
 
         $page = $this->task->run($this->readArticleSlug($subject));
 
-        $this->assertCount(3, $page->similar);
+        $this->assertCount(4, $page->similar);
         $this->assertNotContains($subject, $this->ids($page->similar));
     }
 
     #[Test]
-    public function it_returns_what_exists_when_fewer_than_three_are_similar(): void
+    public function it_returns_what_exists_when_fewer_than_four_are_similar(): void
     {
         $category = $this->insertCategory('One');
         $other = $this->insertCategory('Other');

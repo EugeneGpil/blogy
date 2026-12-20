@@ -10,7 +10,7 @@ use App\Repository\CategoryRepository;
 
 final class ArticlePageTask
 {
-    private const int SIMILAR_COUNT = 3;
+    private const int SIMILAR_COUNT = 4;
     private const int SIMILAR_MAX_CATEGORIES = 10;
 
     public function __construct(

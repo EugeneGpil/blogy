@@ -33,7 +33,8 @@
             <h2 class="similar__title">Similar articles</h2>
             <div class="article-grid">
                 {foreach $page->similar as $item}
-                    {include file="partials/article-card.tpl" article=$item}
+                    {assign var="isSpare" value=($item@index == 3)}
+                    {include file="partials/article-card.tpl" article=$item isSpare=$isSpare}
                 {/foreach}
             </div>
         </section>

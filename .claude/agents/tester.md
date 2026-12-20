@@ -24,7 +24,7 @@ You get the task, the plan's **contract** (signatures, fields, the behaviour tab
      drives the real entry and checks what the user sees plus the stored state. A console command runs through
      `$this->runCommand('name', [args])` (the `CommandRunner` from the real container, so output and error lines,
      the exit code and the `group: ` prefix are the real ones) and asserts the lines and the database. An HTTP
-     page runs through the real Router/front controller with a request built from a query string, and asserts the
+     page runs through the real Router/front controller with a request built from a path and query string, and asserts the
      status, the rendered body and the query count; never call the Controller or the Action directly. Rebind a
      collaborator in the container only to reach a state the real one cannot (a broken migration file).
    - **Unit test** only for pure logic with no entry of its own (`Paginator`, `Request` getters, `ArticleSort`,

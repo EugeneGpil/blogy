@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Enum\ArticleSort;
+use App\Enum\SortDirection;
 use App\Factory\ArticleFactory;
 use App\Models\ArticleCard;
 use App\Models\ArticleDetail;
 use App\Models\Category;
 use App\Models\CategoryLatestArticles;
 use App\Ship\Database\Database;
+use InvalidArgumentException;
 
 final class ArticleRepository
 {
@@ -67,14 +69,19 @@ final class ArticleRepository
     }
 
     /**
-     * @param int $categoryId
-     * @param ArticleSort $sort
-     * @param int $limit
-     * @param int $offset
      * @return list<ArticleCard>
      */
-    public function findPageByCategory(int $categoryId, ArticleSort $sort, int $limit, int $offset): array
-    {
+    public function findPageByCategory(
+        int $categoryId,
+        ArticleSort $sort,
+        SortDirection $direction,
+        int $limit,
+        int $offset,
+    ): array {
+        if ($limit < 1 || $offset < 0) {
+            throw new InvalidArgumentException("invalid page window: limit $limit, offset $offset");
+        }
+
         $rows = $this->database->fetchAll(
             'SELECT a.id, a.title, a.announce, ac.published_at,
                 ' . self::IMAGE_COLUMNS . '
@@ -82,13 +89,13 @@ final class ArticleRepository
                 SELECT ac.article_id
                 FROM article_category ac
                 WHERE ac.category_id = ?
-                ORDER BY ' . $sort->orderBy() . '
+                ORDER BY ' . $sort->orderBy($direction) . '
                 LIMIT ? OFFSET ?
             ) p
             JOIN article_category ac ON ac.category_id = ? AND ac.article_id = p.article_id
             JOIN articles a ON a.id = p.article_id
             ' . self::IMAGE_JOINS . '
-            ORDER BY ' . $sort->orderBy(),
+            ORDER BY ' . $sort->orderBy($direction),
             [$categoryId, $limit, $offset, $categoryId],
         );
 

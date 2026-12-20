@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Repository;
 
 use App\Enum\ArticleSort;
+use App\Enum\SortDirection;
 use App\Models\ArticleCard;
 use App\Models\CategoryLatestArticles;
 use App\Models\ImageFile;
@@ -13,6 +14,8 @@ use App\Repository\CategoryRepository;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
 use DateTimeImmutable;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Ship\Database\DatabaseTestCase;
 
@@ -221,7 +224,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($tieHigh, $category, '2024-02-01 00:00:00');
         $this->linkArticle($new, $category, '2024-03-01 00:00:00');
 
-        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0);
+        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 10, 0);
 
         $this->assertSame([$new, $tieHigh, $tieLow, $old], $this->ids($cards));
     }
@@ -239,7 +242,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($tieLow, $category, '2024-01-01 00:00:00', 20);
         $this->linkArticle($tieHigh, $category, '2024-01-01 00:00:00', 20);
 
-        $cards = $this->repository->findPageByCategory($category, ArticleSort::Views, 10, 0);
+        $cards = $this->repository->findPageByCategory($category, ArticleSort::Views, SortDirection::Desc, 10, 0);
 
         $this->assertSame([$high, $tieHigh, $tieLow, $low], $this->ids($cards));
     }
@@ -256,9 +259,9 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         }
         $newestFirst = array_reverse($expected);
 
-        $first = $this->repository->findPageByCategory($category, ArticleSort::Date, 9, 0);
-        $second = $this->repository->findPageByCategory($category, ArticleSort::Date, 9, 9);
-        $past = $this->repository->findPageByCategory($category, ArticleSort::Date, 9, 18);
+        $first = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 9, 0);
+        $second = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 9, 9);
+        $past = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 9, 18);
 
         $this->assertSame(array_slice($newestFirst, 0, 9), $this->ids($first));
         $this->assertSame(array_slice($newestFirst, 9), $this->ids($second));
@@ -271,8 +274,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         $category = $this->insertCategory('Empty');
 
-        $this->assertSame([], $this->repository->findPageByCategory($category, ArticleSort::Date, 9, 0));
-        $this->assertSame([], $this->repository->findPageByCategory($category, ArticleSort::Views, 9, 0));
+        $this->assertSame([], $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 9, 0));
+        $this->assertSame([], $this->repository->findPageByCategory($category, ArticleSort::Views, SortDirection::Desc, 9, 0));
     }
 
     #[Test]
@@ -285,7 +288,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($mine, $category, '2024-01-01 00:00:00');
         $this->linkArticle($theirs, $other, '2024-02-01 00:00:00');
 
-        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0);
+        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 10, 0);
 
         $this->assertSame([$mine], $this->ids($cards));
     }
@@ -297,7 +300,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $id = $this->insertArticle();
         $this->linkArticle($id, $category, '2024-01-01 00:00:00');
 
-        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0);
+        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 10, 0);
 
         $this->assertCount(1, $cards);
         $this->assertNull($cards[0]->images->desktopModern);
@@ -315,7 +318,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->insertArticleImage($id, 'desktop.modern', '/uploads/d.webp', 800, 500);
         $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 400, 250);
 
-        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0);
+        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 10, 0);
 
         $this->assertCount(1, $cards);
         $this->assertSame($id, $cards[0]->id);
@@ -556,8 +559,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
             fn() => $this->repository->incrementViews($id),
             fn() => $this->repository->findById($id),
             fn() => $this->repository->countByCategory($category),
-            fn() => $this->repository->findPageByCategory($category, ArticleSort::Date, 9, 0),
-            fn() => $this->repository->findPageByCategory($category, ArticleSort::Views, 9, 0),
+            fn() => $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 9, 0),
+            fn() => $this->repository->findPageByCategory($category, ArticleSort::Views, SortDirection::Desc, 9, 0),
             fn() => $this->repository->findSimilar($id, 3),
             fn() => $this->repository->findLatestByCategories($categories, 3),
         ];
@@ -584,7 +587,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
 
         $paged = [];
         foreach ([0, 2, 4, 6] as $offset) {
-            $paged = array_merge($paged, $this->ids($this->repository->findPageByCategory($category, ArticleSort::Views, 2, $offset)));
+            $paged = array_merge($paged, $this->ids($this->repository->findPageByCategory($category, ArticleSort::Views, SortDirection::Desc, 2, $offset)));
         }
 
         $this->assertSame($ids, $paged);
@@ -604,7 +607,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
 
         $paged = [];
         foreach ([0, 4] as $offset) {
-            $paged = array_merge($paged, $this->ids($this->repository->findPageByCategory($category, ArticleSort::Date, 4, $offset)));
+            $paged = array_merge($paged, $this->ids($this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 4, $offset)));
         }
 
         $this->assertSame(array_column($expected, 1), $paged);
@@ -618,7 +621,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($id, $category, '2024-01-01 00:00:00');
         $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 400, 250);
 
-        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0);
+        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 10, 0);
 
         $this->assertCount(1, $cards);
         $this->assertNull($cards[0]->images->desktopModern);
@@ -638,7 +641,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->insertArticleImage($id, 'mobile.modern', '/uploads/mm.webp', 400, 250);
         $this->insertArticleImage($id, 'mobile.fallback', '/uploads/mf.jpg', 400, 250);
 
-        $this->assertCount(1, $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0));
+        $this->assertCount(1, $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 10, 0));
         $this->assertCount(1, $this->findLatestPerCategory(3)[0]->articles);
     }
 
@@ -766,6 +769,126 @@ final class ArticleRepositoryTest extends DatabaseTestCase
 
         $this->assertSame($newestThree, $this->ids($groups[0]->articles));
         $this->assertSame($newestThree, $this->ids($groups[1]->articles));
+    }
+
+    #[Test]
+    public function it_pages_a_category_oldest_first_with_ties_by_lower_id(): void
+    {
+        $category = $this->insertCategory('PHP');
+        $old = $this->insertArticle('old');
+        $tieLow = $this->insertArticle('tie-low');
+        $tieHigh = $this->insertArticle('tie-high');
+        $new = $this->insertArticle('new');
+        $this->linkArticle($old, $category, '2024-01-01 00:00:00');
+        $this->linkArticle($tieLow, $category, '2024-02-01 00:00:00');
+        $this->linkArticle($tieHigh, $category, '2024-02-01 00:00:00');
+        $this->linkArticle($new, $category, '2024-03-01 00:00:00');
+
+        $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Asc, 10, 0);
+
+        $this->assertSame([$old, $tieLow, $tieHigh, $new], $this->ids($cards));
+    }
+
+    #[Test]
+    public function it_sorts_by_the_link_views_ascending_with_ties_by_lower_id(): void
+    {
+        $category = $this->insertCategory('PHP');
+        $low = $this->insertArticleWith('low', 'a', 'c', 1000);
+        $high = $this->insertArticleWith('high', 'a', 'c', 1);
+        $tieLow = $this->insertArticleWith('tie-low', 'a', 'c', 0);
+        $tieHigh = $this->insertArticleWith('tie-high', 'a', 'c', 0);
+        $this->linkArticle($low, $category, '2024-01-01 00:00:00', 5);
+        $this->linkArticle($high, $category, '2024-01-01 00:00:00', 50);
+        $this->linkArticle($tieLow, $category, '2024-01-01 00:00:00', 20);
+        $this->linkArticle($tieHigh, $category, '2024-01-01 00:00:00', 20);
+
+        $cards = $this->repository->findPageByCategory($category, ArticleSort::Views, SortDirection::Asc, 10, 0);
+
+        $this->assertSame([$low, $tieLow, $tieHigh, $high], $this->ids($cards));
+    }
+
+    /**
+     * @return array<string, array{0: ArticleSort}>
+     */
+    public static function sorts(): array
+    {
+        return [
+            'date' => [ArticleSort::Date],
+            'views' => [ArticleSort::Views],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('sorts')]
+    public function it_returns_ascending_as_the_exact_reverse_of_descending_including_ties(ArticleSort $sort): void
+    {
+        $category = $this->insertCategory('PHP');
+        foreach ([0, 1, 1, 1, 2, 2, 3] as $step => $rank) {
+            $this->linkArticle($this->insertArticle("A$step"), $category, sprintf('2024-01-%02d 00:00:00', $rank + 1), $rank * 10);
+        }
+
+        $desc = $this->ids($this->repository->findPageByCategory($category, $sort, SortDirection::Desc, 50, 0));
+        $asc = $this->ids($this->repository->findPageByCategory($category, $sort, SortDirection::Asc, 50, 0));
+
+        $this->assertCount(7, $desc);
+        $this->assertSame(array_reverse($desc), $asc);
+    }
+
+    #[Test]
+    #[DataProvider('sorts')]
+    public function it_pages_ascending_without_gaps_or_overlap_across_tied_page_boundaries(ArticleSort $sort): void
+    {
+        $category = $this->insertCategory('PHP');
+        foreach ([5, 5, 5, 5, 5, 1, 9] as $step => $value) {
+            $this->linkArticle($this->insertArticle("A$step"), $category, sprintf('2024-01-%02d 00:00:00', $value), $value);
+        }
+        $all = $this->ids($this->repository->findPageByCategory($category, $sort, SortDirection::Asc, 50, 0));
+
+        $paged = [];
+        foreach ([0, 2, 4, 6] as $offset) {
+            $paged = array_merge($paged, $this->ids($this->repository->findPageByCategory($category, $sort, SortDirection::Asc, 2, $offset)));
+        }
+
+        $this->assertCount(7, $all);
+        $this->assertSame($all, $paged);
+        $this->assertSame($paged, array_values(array_unique($paged)), 'no article may appear on two pages');
+    }
+
+    /**
+     * @return array<string, array{0: int, 1: int}>
+     */
+    public static function invalidWindows(): array
+    {
+        return [
+            'zero limit' => [0, 0],
+            'negative limit' => [-1, 0],
+            'negative offset' => [10, -1],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('invalidWindows')]
+    public function it_rejects_a_page_window_that_is_out_of_range(int $limit, int $offset): void
+    {
+        $category = $this->insertCategory('PHP');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, $limit, $offset);
+    }
+
+    #[Test]
+    public function it_issues_no_statement_for_a_rejected_page_window(): void
+    {
+        $category = $this->insertCategory('PHP');
+        $before = count($this->log->entries());
+
+        try {
+            $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 0, 0);
+        } catch (InvalidArgumentException) {
+        }
+
+        $this->assertCount($before, $this->log->entries());
     }
 
     private function storedViews(int $id): int

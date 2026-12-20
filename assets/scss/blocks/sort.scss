@@ -1,0 +1,20 @@
+.sort {
+    display: flex;
+    gap: var(--gap-medium);
+    margin-bottom: var(--gap-medium);
+
+    &__link {
+        font-size: var(--text-small);
+        color: var(--color-link);
+        text-decoration: none;
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+        }
+
+        &--current {
+            font-weight: 700;
+        }
+    }
+}

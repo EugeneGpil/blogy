@@ -16,11 +16,11 @@ final class CategoryRepository
     ) {
     }
 
-    public function findById(int $id): ?Category
+    public function findBySlug(string $slug): ?Category
     {
         $row = $this->database->fetchOne(
-            'SELECT id, name, slug, description FROM categories WHERE id = ?',
-            [$id],
+            'SELECT id, name, slug, description FROM categories WHERE slug = ?',
+            [$slug],
         );
         if ($row === null) {
             return null;
@@ -67,6 +67,7 @@ final class CategoryRepository
 
     /**
      * @param array<string, mixed> $row
+     * @return Category
      */
     private function buildCategory(array $row): Category
     {

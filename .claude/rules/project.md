@@ -16,15 +16,15 @@
 
 ## Routes
 
-All pages are GET; parameters are in the query string, never in the path (`/category?id=3`).
+All pages are GET. A route is an exact path or a prefix ending in `/{slug}` in `config/routes.php`; the Router validates the one segment and hands it to the controller through `Request::getSlug()`. Other parameters are in the query string (`/article?id=3`).
 
 | Page | URL | Parameters |
 |---|---|---|
 | Home | `/` | none |
-| Category | `/category` | `id` (int > 0, required), `sort` (`date`\|`views`, default `date`), `page` (int >= 1, default 1) |
+| Category | `/category/{slug}` | path `slug` (required, lower case a-z0-9 and single hyphens, <= 100 chars), query `sort` (`date`\|`views`, default `date`), `order` (`asc`\|`desc`, default `desc`, anything else -> `desc`), `page` (int >= 1, default 1) |
 | Article | `/article` | `id` (int > 0, required) |
 
-Unknown path -> 404. Bad or missing `id`, or a missing record -> 404. `sort` outside the whitelist -> default.
+Unknown path -> 404. Bad or missing `id` (article), a slug failing the Router pattern or a missing record -> 404; `/category` and `/category/` -> 404. `sort` outside the whitelist -> default.
 `page` < 1 or not a number -> 1; past the last page -> the last page. Methods other than GET and HEAD -> 405 (HEAD is served like GET).
 404 and 500 use the same layout; 500 shows no stack trace unless `APP_DEBUG=1`.
 
@@ -49,6 +49,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   that ranks and trims). Otherwise the Action calls the repository itself. One public method `run()`. A Task
   is the leaf: it calls a Repository, never another Task or an Action. The chain is never deeper than
   Controller -> Action -> Task. Helpers a Task needs are plain classes with a domain verb, never `run()`.
+- **Plain helpers** - `src/Pagination/` holds the paging window rule shared by pages (`Paginator`); like Task helpers they are plain classes with a domain verb, never `run()`.
 - **Repository** - holds all SQL for one table family and runs it through `Database` (blog repositories; the Ship migrate and scheduler repositories keep PDO, see Dev query panel). Returns Entities.
 - **Factory** - a plain class in `src/Factory` that builds a Model from row values or plain scalars. Called only by repositories; no SQL, no state, one domain verb per method (`create...`); constructor-injected like any collaborator.
 - **Ship** (`src/Ship/`) - shared framework-like infrastructure with no business meaning: `Container`, `ContainerException`, `Debug`,
@@ -78,7 +79,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 - `articles.views` has no index and changes only through `UPDATE articles SET views = views + 1 WHERE id = ?`.
   `article_category.views` is a derived copy written by the `category-views:sync` command (every 10 minutes, up
   to 10 minutes stale) in id-range batches and, for the initial value, by the seeder. The category page sorts by views through
-  `idx_article_category_category_views (category_id, views DESC, article_id DESC)`.
+  `idx_article_category_category_views (category_id, views DESC, article_id DESC)`; ascending orders read the same two indexes backward.
 - Scheduler: `bin/console.php schedule:run` (the only scheduling command) -> `ScheduleRunCommand` -> `RunDueScheduledCommandsAction`.
   The Action claims each scheduled command (`Schedule` of `ScheduledCommand`) through `Ship/Console/ScheduledCommandRepository` and the
   `scheduled_commands` table (one atomic statement, so a due command is never skipped and never runs twice at once; a failed run is not retried before the next interval),

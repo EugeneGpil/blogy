@@ -1,0 +1,21 @@
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--gap-small);
+    margin: var(--gap-large) 0;
+
+    &__link {
+        padding: var(--gap-small) var(--gap-medium);
+        font-size: var(--text-small);
+        color: var(--color-link);
+        text-decoration: underline;
+        border-radius: var(--radius);
+
+        &--current {
+            color: var(--color-header-text);
+            text-decoration: none;
+            background: var(--color-header);
+        }
+    }
+}

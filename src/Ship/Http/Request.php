@@ -15,6 +15,7 @@ final readonly class Request
         private array $query,
         private string $method,
         private string $uri,
+        private ?string $slug = null,
     ) {
     }
 
@@ -40,6 +41,23 @@ final readonly class Request
         $path = parse_url($this->uri, PHP_URL_PATH);
 
         return is_string($path) ? $path : '';
+    }
+
+    public function withSlug(string $slug): self
+    {
+        return new self($this->query, $this->method, $this->uri, $slug);
+    }
+
+    public function getSlug(): ?string
+    {
+        return $this->slug;
+    }
+
+    public function getString(string $name): ?string
+    {
+        $raw = $this->query[$name] ?? null;
+
+        return is_string($raw) ? $raw : null;
     }
 
     public function getPositiveInt(string $name): ?int

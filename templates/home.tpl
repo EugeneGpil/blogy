@@ -4,11 +4,12 @@
         <section class="category-section">
             <header class="category-section__head">
                 <h2 class="category-section__title">{$section->category->name|upper}</h2>
-                <a class="category-section__all-link" href="/category?id={$section->category->id}">View All</a>
+                <a class="category-section__all-link" href="/category/{$section->category->slug}">View All</a>
             </header>
             <div class="article-grid">
                 {foreach $section->articles as $article}
-                    {include file="partials/article-card.tpl" article=$article}
+                    {assign var="isSpare" value=($article@index == 3)}
+                    {include file="partials/article-card.tpl" article=$article isSpare=$isSpare}
                 {/foreach}
             </div>
         </section>

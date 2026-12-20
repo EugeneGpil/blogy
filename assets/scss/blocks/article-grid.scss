@@ -8,7 +8,7 @@
     &__item {
         min-width: 0;
 
-        &:nth-child(4) {
+        &--spare {
             display: none;
 
             @media (min-width: (bp.$md4 + px)) {

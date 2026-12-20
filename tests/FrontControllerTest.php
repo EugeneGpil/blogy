@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Tests;
 
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Ship\Database\DatabaseTestCase;
 
-final class FrontControllerTest extends ServiceTestCase
+final class FrontControllerTest extends DatabaseTestCase
 {
     private string $wrapper = '';
 
     protected function setUp(): void
     {
+        parent::setUp();
+        $this->migrateOk();
         $this->wrapper = sys_get_temp_dir() . '/blogy_front_' . getmypid() . '_' . bin2hex(random_bytes(3)) . '.php';
         $script = <<<'PHP'
         <?php
@@ -32,6 +35,7 @@ final class FrontControllerTest extends ServiceTestCase
         if (is_file($this->wrapper)) {
             unlink($this->wrapper);
         }
+        parent::tearDown();
     }
 
     #[Test]
@@ -71,11 +75,43 @@ final class FrontControllerTest extends ServiceTestCase
     }
 
     #[Test]
-    public function it_answers_404_for_a_trailing_slash_path(): void
+    public function it_answers_404_for_the_category_paths_without_a_valid_slug(): void
     {
-        [$status] = $this->request('GET', '/category/');
+        foreach (['/category/', '/category', '/category?id=1', '/category/Travel', '/category/a_b'] as $uri) {
+            [$status] = $this->request('GET', $uri);
+
+            $this->assertSame(404, $status, $uri);
+        }
+    }
+
+    #[Test]
+    public function it_serves_a_category_page_by_slug(): void
+    {
+        $category = $this->insertCategory('Travel', 'travel');
+        $this->linkArticle($this->insertArticle('Trip report'), $category, '2024-01-01 00:00:00');
+
+        [$status, $body] = $this->request('GET', '/category/travel?sort=views&order=asc');
+
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Trip report', $body);
+        $this->assertStringContainsString('href="/category/travel?sort=date&amp;order=desc"', $body);
+    }
+
+    #[Test]
+    public function it_answers_404_for_a_valid_slug_without_a_category(): void
+    {
+        [$status, $body] = $this->request('GET', '/category/nonexistent-slug');
 
         $this->assertSame(404, $status);
+        $this->assertStringContainsString('Page not found', $body);
+    }
+
+    #[Test]
+    public function it_answers_405_for_post_to_a_category_slug(): void
+    {
+        [$status] = $this->request('POST', '/category/travel');
+
+        $this->assertSame(405, $status);
     }
 
     #[Test]
@@ -125,6 +161,7 @@ final class FrontControllerTest extends ServiceTestCase
     {
         $env = array_map('strval', getenv());
         $env['APP_DEBUG'] = $debug;
+        $env['DB_DATABASE'] = $this->databaseName();
         $root = $this->getPaths()->getRoot();
         $process = proc_open([PHP_BINARY, $this->wrapper, $method, $uri, $root], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root, $env);
         $this->assertIsResource($process);

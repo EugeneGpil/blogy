@@ -1,0 +1,14 @@
+.category-head {
+    margin-bottom: var(--gap-medium);
+
+    &__title {
+        margin: 0 0 var(--gap-small);
+        font-size: var(--text-large);
+        color: var(--color-title);
+    }
+
+    &__description {
+        margin: 0;
+        color: var(--color-text);
+    }
+}

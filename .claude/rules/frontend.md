@@ -4,7 +4,7 @@
 
 - One `View` wrapper sets up Smarty once with `escape_html = true`; `nofilter` / `|escape:'none'` is a finding.
 - Templates have no inline `style=` and no logic beyond presentation. One card partial everywhere.
-- Links carry parameters in the query string (`/category?id=3&sort=views`). Keep `sort` in pagination links.
+- Links carry parameters in the query string or, for a category, the slug in the path (`/category/travel?sort=views&order=asc`). Keep `sort` and `order` in pagination links.
 - Images: `width`/`height` attributes (no layout shift), `loading="lazy"` on cards, `aspect-ratio: 16/10`.
 - Semantic HTML5. Font: Work Sans with a system fallback.
 
@@ -25,8 +25,8 @@
   context selector. State goes in modifiers (`sort__link--active`, `pagination__link--current`).
 - JS hooks, if any, use `data-*` attributes, never BEM classes.
 - Grid: 3 cards in 1 column below 576px, 4 cards in 2 columns from 576px to 991px, 3 cards in 3 columns from 992px;
-  the 4th card is hidden by `&__item:nth-child(4)` outside 576-991px, never 4 columns.
-- Colours: dark slate header and footer (about `#36566b`), dark-blue titles, grey text, underlined links.
+  the 4th card carries `article-grid__item--spare` on the home page only, hidden outside 576-991px, never 4 columns.
+- Colours: dark slate header and footer (about `#36566b`), dark-blue titles, grey text, underlined links (the `sort` links are plain and underline on hover and focus).
 
 ## Blocks
 

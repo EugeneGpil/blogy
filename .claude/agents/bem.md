@@ -31,7 +31,7 @@ when it changes what a template prints.
 5. **Mixes and state:** both classes on one element (`article-card article-grid__item`) instead of a context
    selector; state in modifiers, never by a JS-set class that duplicates a BEM class; JS hooks via `data-*`.
 6. **Templates:** no inline `style=`; no `nofilter`/`|escape:'none'` without a stated reason; the one card partial
-   reused (not copied); links with query-string parameters and `sort` kept in pagination; images with `width`,
+   reused (not copied); links with query-string parameters (a category slug in the path) and `sort` kept in pagination; images with `width`,
    `height`, `alt` and `loading="lazy"` on cards; semantic HTML5; pagination hidden for a single page.
 7. **Debug bar:** `debug-bar` renders only when `APP_DEBUG=1`, all values escaped, `<details>`/`<summary>`, no JS.
 

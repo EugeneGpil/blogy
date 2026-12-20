@@ -1,4 +1,8 @@
-<article class="article-card article-grid__item">
+{assign var="itemClass" value="article-card article-grid__item"}
+{if $isSpare|default:false}
+    {assign var="itemClass" value="$itemClass article-grid__item--spare"}
+{/if}
+<article class="{$itemClass}">
     {assign var="cover" value=$article->images->pickCover()}
     <a class="article-card__image-link" href="/article?id={$article->id}">
         <picture>
@@ -11,7 +15,15 @@
             {if $article->images->mobileModern}
                 <source srcset="{$article->images->mobileModern->path}" type="image/webp">
             {/if}
-            <img class="article-card__image" src="{$cover->path}" width="{$cover->width}" height="{$cover->height}" alt="{$article->title}" loading="lazy" decoding="async">
+            <img
+                class="article-card__image"
+                src="{$cover->path}"
+                width="{$cover->width}"
+                height="{$cover->height}"
+                alt="{$article->title}"
+                loading="lazy"
+                decoding="async"
+            >
         </picture>
     </a>
     <div class="article-card__body">

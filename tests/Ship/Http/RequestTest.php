@@ -120,10 +120,84 @@ final class RequestTest extends TestCase
         $this->assertSame(4, $request->getPageNumber('p'));
     }
 
+    /**
+     * @return array<string, array{0: mixed, 1: ?string}>
+     */
+    public static function rawStrings(): array
+    {
+        return [
+            'plain' => ['views', 'views'],
+            'empty stays empty' => ['', ''],
+            'no trimming' => [' views ', ' views '],
+            'array is rejected' => [['a'], null],
+            'nested array is rejected' => [[['a']], null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('rawStrings')]
+    public function it_reads_a_raw_string(mixed $raw, ?string $expected): void
+    {
+        $request = new Request(['sort' => $raw], 'GET', '/');
+
+        $this->assertSame($expected, $request->getString('sort'));
+    }
+
+    #[Test]
+    public function it_returns_null_for_a_missing_string(): void
+    {
+        $this->assertNull((new Request([], 'GET', '/'))->getString('sort'));
+    }
+
+    #[Test]
+    public function it_returns_the_digits_of_a_numeric_string_untouched(): void
+    {
+        $this->assertSame('007', (new Request(['id' => '007'], 'GET', '/'))->getString('id'));
+    }
+
     #[Test]
     public function it_returns_the_method_it_was_given(): void
     {
         $this->assertSame('HEAD', (new Request([], 'HEAD', '/'))->getMethod());
+    }
+
+    #[Test]
+    public function it_has_no_slug_until_one_is_set(): void
+    {
+        $this->assertNull((new Request([], 'GET', '/category/travel'))->getSlug());
+    }
+
+    #[Test]
+    public function it_returns_a_new_request_with_the_slug_and_leaves_the_original_unchanged(): void
+    {
+        $original = new Request(['sort' => 'views'], 'HEAD', '/category/travel?sort=views');
+
+        $withSlug = $original->withSlug('travel');
+
+        $this->assertNotSame($original, $withSlug);
+        $this->assertNull($original->getSlug());
+        $this->assertSame('travel', $withSlug->getSlug());
+        $this->assertSame('HEAD', $withSlug->getMethod());
+        $this->assertSame('/category/travel', $withSlug->getPath());
+        $this->assertSame('views', $withSlug->getString('sort'));
+    }
+
+    #[Test]
+    public function it_replaces_the_slug_on_a_second_call(): void
+    {
+        $request = (new Request([], 'GET', '/'))->withSlug('a')->withSlug('b');
+
+        $this->assertSame('b', $request->getSlug());
+    }
+
+    #[Test]
+    public function it_has_no_slug_when_built_from_globals(): void
+    {
+        $_GET = [];
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['REQUEST_URI'] = '/category/travel';
+
+        $this->assertNull(Request::fromGlobals()->getSlug());
     }
 
     /**

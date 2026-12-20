@@ -27,29 +27,38 @@ final class CategoryRepositoryTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_finds_a_category_with_all_fields(): void
+    public function it_finds_a_category_by_slug_with_all_fields(): void
     {
         $id = $this->insertCategory('PHP', 'php-slug');
 
-        $category = $this->repository->findById($id);
+        $category = $this->repository->findBySlug('php-slug');
 
         $this->assertEquals(new Category($id, 'PHP', 'php-slug', 'About PHP'), $category);
     }
 
     #[Test]
-    public function it_finds_nothing_for_a_missing_category(): void
+    public function it_finds_nothing_for_a_missing_slug(): void
     {
         $this->insertCategory('PHP');
 
-        $this->assertNull($this->repository->findById(9999));
+        $this->assertNull($this->repository->findBySlug('nope'));
     }
 
     #[Test]
-    public function it_finds_nothing_for_id_zero(): void
+    public function it_finds_the_right_category_among_several_slugs(): void
     {
         $this->insertCategory('PHP');
+        $second = $this->insertCategory('Travel');
 
-        $this->assertNull($this->repository->findById(0));
+        $this->assertSame($second, $this->repository->findBySlug('travel')?->id);
+    }
+
+    #[Test]
+    public function it_matches_an_upper_case_slug_because_the_collation_is_case_insensitive(): void
+    {
+        $id = $this->insertCategory('PHP', 'php');
+
+        $this->assertSame($id, $this->repository->findBySlug('PHP')?->id);
     }
 
     #[Test]
@@ -108,7 +117,7 @@ final class CategoryRepositoryTest extends DatabaseTestCase
         $article = $this->insertArticle();
         $this->linkArticle($article, $id, '2024-01-01 00:00:00');
 
-        $this->repository->findById($id);
+        $this->repository->findBySlug('php');
         $this->assertCount(1, $this->log->entries());
 
         $this->repository->findByArticleId($article);

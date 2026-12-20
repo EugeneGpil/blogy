@@ -50,14 +50,14 @@ final class HomeControllerTest extends DatabaseTestCase
     #[Test]
     public function it_shows_the_category_name_uppercased_with_a_view_all_link(): void
     {
-        $category = $this->insertCategory('Web Dev');
+        $category = $this->insertCategory('Web Dev', 'web-dev');
         $this->linkArticle($this->insertArticle(), $category, '2024-01-01 00:00:00');
 
         $body = $this->get()->body;
 
         $this->assertStringContainsString('WEB DEV', $body);
         $this->assertStringContainsString('View All', $body);
-        $this->assertStringContainsString("href=\"/category?id=$category\"", $body);
+        $this->assertStringContainsString('href="/category/web-dev"', $body);
     }
 
     #[Test]
@@ -114,7 +114,9 @@ final class HomeControllerTest extends DatabaseTestCase
         $this->assertStringContainsString('media="(min-width: 992px)"', $body);
         $this->assertStringContainsString('loading="lazy"', $body);
         $this->assertStringContainsString('alt="Pic"', $body);
+        // Matches an image with a width attribute: <img src="a.jpg" width="600"> -> match
         $this->assertMatchesRegularExpression('/<img[^>]*width="\d+"/', $body);
+        // Matches an image with a height attribute: <img src="a.jpg" height="375"> -> match
         $this->assertMatchesRegularExpression('/<img[^>]*height="\d+"/', $body);
     }
 
@@ -193,6 +195,7 @@ final class HomeControllerTest extends DatabaseTestCase
 
         $body = $this->get()->body;
 
+        // Matches the desktop image with its size: <img src="/uploads/d.jpg" width="1200" height="750"> -> match
         $this->assertMatchesRegularExpression('/<img[^>]*src="\/uploads\/d\.jpg"[^>]*width="1200"[^>]*height="750"/', $body);
     }
 
@@ -215,6 +218,7 @@ final class HomeControllerTest extends DatabaseTestCase
 
         $body = $this->get()->body;
 
+        // Matches the mobile image with its size: <img src="/uploads/m.jpg" width="600" height="375"> -> match
         $this->assertMatchesRegularExpression('/<img[^>]*src="\/uploads\/m\.jpg"[^>]*width="600"[^>]*height="375"/', $body);
         $this->assertStringNotContainsString('/images/placeholder.svg', $body);
     }
@@ -248,6 +252,7 @@ final class HomeControllerTest extends DatabaseTestCase
         $body = $this->get()->body;
 
         $this->assertStringNotContainsString('evil.jpg', $body);
+        // Matches the desktop image source: <img src="/uploads/d.jpg"> -> match
         $this->assertMatchesRegularExpression('/<img[^>]*src="\/uploads\/d\.jpg"/', $body);
         $this->assertStringContainsString('/uploads/d.webp', $body);
         $this->assertStringContainsString('media="(min-width: 992px)"', $body);
@@ -318,13 +323,31 @@ final class HomeControllerTest extends DatabaseTestCase
         $this->assertStringContainsString('second-5', $body);
     }
 
+    #[Test]
+    public function it_marks_only_the_fourth_card_of_each_section_as_spare(): void
+    {
+        $first = $this->insertCategory('First');
+        $second = $this->insertCategory('Second');
+        foreach ([1, 2, 3, 4, 5] as $n) {
+            $this->linkArticle($this->insertArticle("first-$n"), $first, '2024-01-0' . $n . ' 00:00:00');
+            $this->linkArticle($this->insertArticle("second-$n"), $second, '2024-01-0' . $n . ' 00:00:00');
+        }
+
+        $body = $this->get()->body;
+
+        $this->assertSame(2, substr_count($body, 'article-grid__item--spare'));
+        $this->assertSame(8, substr_count($body, 'class="article-card '));
+    }
+
     private function assertPlaceholderCard(string $body, int $articleId, string $title): void
     {
         $this->assertStringContainsString("<a class=\"article-card__image-link\" href=\"/article?id=$articleId\"", $body);
+        // Matches the placeholder image with its size: <img src="/images/placeholder.svg" width="1200" height="750"> -> match
         $this->assertMatchesRegularExpression(
             '/<img[^>]*src="\/images\/placeholder\.svg"[^>]*width="1200"[^>]*height="750"/',
             $body,
         );
+        // Matches a lazy-loaded image: <img loading="lazy"> -> match
         $this->assertMatchesRegularExpression('/<img[^>]*loading="lazy"/', $body);
         $this->assertStringContainsString('alt="' . htmlspecialchars($title) . '"', $body);
     }
@@ -335,7 +358,7 @@ final class HomeControllerTest extends DatabaseTestCase
     }
 
     /**
-     * @return array{0: int, 1: int}
+     * @return array{0: int, 1: int} article id, category id
      */
     private function seedOne(string $title, string $publishedAt = '2024-01-01 00:00:00'): array
     {

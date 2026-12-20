@@ -3,7 +3,10 @@
 
     &__title {
         margin: 0 0 var(--gap-medium);
-        font-size: var(--text-large);
+        font-size: var(--text-small);
+        font-weight: 400;
+        letter-spacing: var(--letter-spacing-caps);
+        text-transform: uppercase;
         color: var(--color-title);
     }
 }

@@ -1,5 +1,5 @@
 .category-section {
-    margin-bottom: var(--gap-large);
+    margin-bottom: var(--gap-section);
 
     &__head {
         display: flex;
@@ -10,14 +10,17 @@
 
     &__title {
         margin: 0;
-        font-size: var(--text-large);
+        font-size: var(--text-small);
+        font-weight: 400;
+        letter-spacing: var(--letter-spacing-caps);
         color: var(--color-title);
         text-transform: uppercase;
     }
 
     &__all-link {
-        font-size: var(--text-small);
-        color: var(--color-link);
+        font-size: var(--text-xsmall);
+        color: var(--color-title);
         text-decoration: underline;
+        text-underline-offset: var(--underline-offset);
     }
 }

@@ -3,7 +3,7 @@
 .article-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: var(--gap-large) var(--gap-medium);
+    gap: var(--gap-large) var(--gap-tile);
 
     &__item {
         min-width: 0;

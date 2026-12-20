@@ -1,13 +1,15 @@
 .footer {
     flex-shrink: 0;
-    padding-top: var(--gap-medium);
-    padding-bottom: var(--gap-medium);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100px;
     background: var(--color-header);
     color: var(--color-header-text);
 
     &__text {
         margin: 0;
-        font-size: var(--text-small);
+        font-size: var(--text-xsmall);
         text-align: center;
     }
 }

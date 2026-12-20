@@ -6,16 +6,29 @@
     margin: var(--gap-large) 0;
 
     &__link {
-        padding: var(--gap-small) var(--gap-medium);
-        font-size: var(--text-small);
+        min-width: var(--size-tap);
+        min-height: var(--size-tap);
+        padding: var(--gap-small);
+        font-size: var(--text-xsmall);
+        text-align: center;
         color: var(--color-link);
-        text-decoration: underline;
+        text-decoration: none;
         border-radius: var(--radius);
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+        }
 
         &--current {
             color: var(--color-header-text);
             text-decoration: none;
             background: var(--color-header);
+
+            &:hover,
+            &:focus-visible {
+                text-decoration: none;
+            }
         }
     }
 }

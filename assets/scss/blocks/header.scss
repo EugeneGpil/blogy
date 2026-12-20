@@ -3,12 +3,12 @@
     color: var(--color-header-text);
 
     &__inner {
-        padding-top: var(--gap-medium);
-        padding-bottom: var(--gap-medium);
+        padding-top: var(--gap-small);
+        padding-bottom: var(--gap-small);
     }
 
     &__logo {
-        font-size: var(--text-large);
+        font-size: var(--text-medium);
         font-weight: 600;
         color: var(--color-header-text);
         text-decoration: none;

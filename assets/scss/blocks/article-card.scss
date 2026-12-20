@@ -16,35 +16,40 @@
     }
 
     &__body {
-        padding-top: var(--gap-medium);
+        padding: var(--gap-medium) var(--gap-tile) 0;
     }
 
     &__title {
         margin: 0 0 var(--gap-small);
-        font-size: var(--text-medium);
-        font-weight: 600;
-        color: var(--color-title);
+        font-size: var(--text-small);
+        font-weight: 400;
+        overflow-wrap: anywhere;
+        color: var(--color-card-title);
     }
 
     &__title-link {
-        color: var(--color-title);
+        color: var(--color-card-title);
         text-decoration: none;
     }
 
     &__date {
         display: block;
-        margin-bottom: var(--gap-small);
-        font-size: var(--text-small);
+        margin-bottom: var(--gap-medium);
+        font-size: var(--text-xsmall);
         color: var(--color-muted);
     }
 
     &__description {
-        margin: 0 0 var(--gap-small);
+        margin: 0 0 var(--gap-medium);
+        font-size: var(--text-xsmall);
+        line-height: 1.5;
         color: var(--color-text);
     }
 
     &__more {
-        color: var(--color-link);
+        font-size: var(--text-xsmall);
+        color: var(--color-title);
         text-decoration: underline;
+        text-underline-offset: var(--underline-offset);
     }
 }

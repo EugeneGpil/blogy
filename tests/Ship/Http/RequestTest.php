@@ -11,7 +11,9 @@ use PHPUnit\Framework\TestCase;
 
 final class RequestTest extends TestCase
 {
+    /** @var array<string, mixed> */
     private array $savedGet = [];
+    /** @var array<string, mixed> */
     private array $savedServer = [];
 
     protected function setUp(): void

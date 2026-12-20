@@ -32,7 +32,7 @@ final class SchemaRepository
         );
         $statement->execute([self::TABLE_TYPE_BASE]);
 
-        return $statement->fetchAll(PDO::FETCH_COLUMN);
+        return array_values($statement->fetchAll(PDO::FETCH_COLUMN));
     }
 
     /**
@@ -79,7 +79,7 @@ final class SchemaRepository
         $statement = $this->pdo->prepare('SELECT name FROM migrations ORDER BY name');
         $statement->execute();
 
-        return $statement->fetchAll(PDO::FETCH_COLUMN);
+        return array_values($statement->fetchAll(PDO::FETCH_COLUMN));
     }
 
     /**
@@ -92,7 +92,7 @@ final class SchemaRepository
         );
         $statement->execute();
 
-        return $statement->fetchAll(PDO::FETCH_COLUMN);
+        return array_values($statement->fetchAll(PDO::FETCH_COLUMN));
     }
 
     public function nextBatchNumber(): int

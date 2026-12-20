@@ -17,6 +17,10 @@ final class Container
     /** @var array<class-string, true> */
     private array $resolving = [];
 
+    /**
+     * @param class-string $class
+     * @param Closure(Container): object $factory
+     */
     public function bind(string $class, Closure $factory): void
     {
         if (isset($this->instances[$class])) {
@@ -34,6 +38,7 @@ final class Container
     public function get(string $class): object
     {
         if (isset($this->instances[$class])) {
+            /** @var T */
             return $this->instances[$class];
         }
 
@@ -44,12 +49,20 @@ final class Container
 
         $this->resolving[$class] = true;
         try {
-            return $this->instances[$class] = $this->build($class);
+            /** @var T $instance */
+            $instance = $this->build($class);
+
+            return $this->instances[$class] = $instance;
         } finally {
             unset($this->resolving[$class]);
         }
     }
 
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T
+     */
     private function build(string $class): object
     {
         $instance = isset($this->factories[$class]) ? $this->factories[$class]($this) : $this->autowire($class);
@@ -57,9 +70,13 @@ final class Container
             throw new ContainerException("factory for $class returned another class");
         }
 
+        /** @var T $instance */
         return $instance;
     }
 
+    /**
+     * @param class-string $class
+     */
     private function autowire(string $class): object
     {
         $reflection = class_exists($class) ? new ReflectionClass($class) : null;
@@ -72,7 +89,9 @@ final class Container
             $type = $parameter->getType();
             $isClass = $type instanceof ReflectionNamedType && !$type->isBuiltin();
             if ($isClass) {
-                $arguments[] = $this->get($type->getName());
+                /** @var class-string $dependency */
+                $dependency = $type->getName();
+                $arguments[] = $this->get($dependency);
 
                 continue;
             }

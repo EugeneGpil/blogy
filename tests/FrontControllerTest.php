@@ -123,7 +123,7 @@ final class FrontControllerTest extends ServiceTestCase
      */
     private function request(string $method, string $uri, string $debug = '0'): array
     {
-        $env = array_filter(getenv(), static fn($value): bool => is_string($value));
+        $env = array_map('strval', getenv());
         $env['APP_DEBUG'] = $debug;
         $root = $this->getPaths()->getRoot();
         $process = proc_open([PHP_BINARY, $this->wrapper, $method, $uri, $root], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root, $env);

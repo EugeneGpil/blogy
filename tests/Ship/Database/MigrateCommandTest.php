@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Ship\Database;
 
 use App\Ship\Console\Input;
-use App\Ship\Database\MigrationFile;
 use App\Ship\Database\MigrateCommand;
+use App\Ship\Database\MigrationFile;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
@@ -92,7 +92,7 @@ final class MigrateCommandTest extends DatabaseTestCase
         }
 
         $this->assertFalse($this->hasTable('categories'));
-        $this->assertNotNull($holder);
+        $this->assertMigrationLockHeldBy($holder);
     }
 
     #[Test]

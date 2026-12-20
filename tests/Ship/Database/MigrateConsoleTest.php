@@ -27,14 +27,14 @@ final class MigrateConsoleTest extends ConsoleTestCase
     public function it_prints_nothing_to_migrate_on_a_second_run(): void
     {
         $this->migrateOk();
-        $before = $this->pdo()->query('SHOW CREATE TABLE articles')->fetch()['Create Table'];
+        $before = $this->fetchExistingRow('SHOW CREATE TABLE articles')['Create Table'];
 
         $result = $this->runMigrate();
 
         $this->assertSame(0, $result->exitCode, $result->stderr);
         $this->assertSame('', $result->stderr);
         $this->assertSame("nothing to migrate\n", $result->stdout);
-        $this->assertSame($before, $this->pdo()->query('SHOW CREATE TABLE articles')->fetch()['Create Table']);
+        $this->assertSame($before, $this->fetchExistingRow('SHOW CREATE TABLE articles')['Create Table']);
     }
 
     #[Test]
@@ -159,7 +159,7 @@ final class MigrateConsoleTest extends ConsoleTestCase
     {
         $this->runConsole('migrate:fresh');
 
-        $this->assertSame(1, (int)$this->pdo()->query('SELECT @@FOREIGN_KEY_CHECKS')->fetchColumn());
+        $this->assertSame(1, (int)$this->fetchValue('SELECT @@FOREIGN_KEY_CHECKS'));
     }
 
     #[Test]

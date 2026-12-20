@@ -54,6 +54,7 @@ final class ContainerFactory
         // opens at construction) are built only when a route matches; an unknown path touches none of them.
         $container->bind(Router::class, static fn(Container $container): Router => new Router(
             $routes,
+            /** @param class-string<Controller> $class */
             static fn(string $class): Controller => $container->get($class),
             $container->get(ErrorPages::class),
         ));
@@ -71,7 +72,10 @@ final class ContainerFactory
         });
         $container->bind(CommandRunner::class, static function (Container $container) use ($commands): CommandRunner {
             // Lazy on purpose: building every command up front would open a DB connection even for `list`.
-            $runner = new CommandRunner(static fn(string $class): Command => $container->get($class));
+            $runner = new CommandRunner(
+                /** @param class-string<Command> $class */
+                static fn(string $class): Command => $container->get($class),
+            );
             foreach ($commands as $commandClass => $description) {
                 $runner->register(constant("$commandClass::NAME"), $commandClass, $description);
             }

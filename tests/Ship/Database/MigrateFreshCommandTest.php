@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Ship\Database;
 
 use App\Ship\Console\Input;
-use App\Ship\Database\MigrationFile;
 use App\Ship\Database\MigrateFreshCommand;
+use App\Ship\Database\MigrationFile;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
@@ -121,7 +121,7 @@ final class MigrateFreshCommandTest extends DatabaseTestCase
 
         $this->command()->run(new Input('migrate:fresh', []));
 
-        $this->assertSame(1, (int)$this->pdo()->query('SELECT @@FOREIGN_KEY_CHECKS')->fetchColumn());
+        $this->assertSame(1, (int)$this->fetchValue('SELECT @@FOREIGN_KEY_CHECKS'));
     }
 
     #[Test]
@@ -162,7 +162,7 @@ final class MigrateFreshCommandTest extends DatabaseTestCase
             $this->assertTrue($this->hasTable($table), "$table must be intact");
         }
         $this->assertSame(1, $this->countRows('categories'));
-        $this->assertNotNull($holder);
+        $this->assertMigrationLockHeldBy($holder);
     }
 
     private function command(): MigrateFreshCommand

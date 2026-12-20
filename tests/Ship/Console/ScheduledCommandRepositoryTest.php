@@ -168,10 +168,8 @@ final class ScheduledCommandRepositoryTest extends DatabaseTestCase
 
     private function lastRunAt(string $name): ?string
     {
-        $statement = $this->pdo()->prepare('SELECT last_run_at FROM scheduled_commands WHERE name = ?');
-        $statement->execute([$name]);
-        $value = $statement->fetchColumn();
+        $value = $this->fetchValue('SELECT last_run_at FROM scheduled_commands WHERE name = ?', [$name]);
 
-        return $value === false ? null : $value;
+        return $value === false ? null : (string)$value;
     }
 }

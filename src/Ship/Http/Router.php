@@ -12,7 +12,7 @@ final class Router
 
     /**
      * @param array<string, class-string<Controller>> $routes
-     * @param Closure(string): Controller $resolveController
+     * @param Closure(class-string<Controller>): Controller $resolveController
      * @param ErrorPages $errorPages
      */
     public function __construct(

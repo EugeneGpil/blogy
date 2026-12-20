@@ -15,8 +15,10 @@ use App\Ship\Database\MigrationFile;
 use App\Ship\Database\MigrationLockTask;
 use App\Ship\Database\SchemaRepository;
 use PDO;
-use PDOException;
 use Pdo\Mysql;
+use PDOException;
+use PDOStatement;
+use RuntimeException;
 use Tests\ServiceTestCase;
 
 abstract class DatabaseTestCase extends ServiceTestCase
@@ -60,12 +62,75 @@ abstract class DatabaseTestCase extends ServiceTestCase
 
     protected function pdo(): PDO
     {
-        return $this->pdo;
+        return $this->pdo ?? throw new RuntimeException('The test database is not connected');
     }
 
     protected function serverPdo(): PDO
     {
-        return $this->serverPdo;
+        return $this->serverPdo ?? throw new RuntimeException('The server connection is not open');
+    }
+
+    /**
+     * @param string $sql
+     * @param list<mixed> $params
+     * @param ?PDO $connection
+     * @return PDOStatement
+     */
+    protected function runQuery(string $sql, array $params = [], ?PDO $connection = null): PDOStatement
+    {
+        $statement = ($connection ?? $this->pdo())->prepare($sql);
+        if ($statement === false) {
+            $this->fail("The database refused to prepare: $sql");
+        }
+        $statement->execute($params);
+
+        return $statement;
+    }
+
+    /**
+     * @param string $sql
+     * @param list<mixed> $params
+     * @param ?PDO $connection
+     * @return mixed
+     */
+    protected function fetchValue(string $sql, array $params = [], ?PDO $connection = null): mixed
+    {
+        return $this->runQuery($sql, $params, $connection)->fetchColumn();
+    }
+
+    /**
+     * @param string $sql
+     * @param list<mixed> $params
+     * @param ?PDO $connection
+     * @return array<string, mixed>|null
+     */
+    protected function findRow(string $sql, array $params = [], ?PDO $connection = null): ?array
+    {
+        $row = $this->runQuery($sql, $params, $connection)->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * @param string $sql
+     * @param list<mixed> $params
+     * @param ?PDO $connection
+     * @return array<string, mixed>
+     */
+    protected function fetchExistingRow(string $sql, array $params = [], ?PDO $connection = null): array
+    {
+        return $this->findRow($sql, $params, $connection) ?? $this->fail("The query returned no row: $sql");
+    }
+
+    /**
+     * @param string $sql
+     * @param list<mixed> $params
+     * @param ?PDO $connection
+     * @return list<array<string, mixed>>
+     */
+    protected function fetchRows(string $sql, array $params = [], ?PDO $connection = null): array
+    {
+        return array_values($this->runQuery($sql, $params, $connection)->fetchAll());
     }
 
     protected function newConnection(): PDO
@@ -178,10 +243,7 @@ abstract class DatabaseTestCase extends ServiceTestCase
 
     protected function hasTable(string $table): bool
     {
-        $statement = $this->pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
-        $statement->execute([$table]);
-
-        return (int)$statement->fetchColumn() === 1;
+        return (int)$this->fetchValue('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [$table]) === 1;
     }
 
     /**
@@ -189,9 +251,9 @@ abstract class DatabaseTestCase extends ServiceTestCase
      */
     protected function tableNames(): array
     {
-        $statement = $this->pdo->query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME');
+        $rows = $this->fetchRows('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME');
 
-        return array_column($statement->fetchAll(), 'TABLE_NAME');
+        return array_column($rows, 'TABLE_NAME');
     }
 
     /**
@@ -199,7 +261,7 @@ abstract class DatabaseTestCase extends ServiceTestCase
      */
     protected function appliedBatches(): array
     {
-        $rows = $this->pdo->query('SELECT name, batch FROM migrations ORDER BY name')->fetchAll();
+        $rows = $this->fetchRows('SELECT name, batch FROM migrations ORDER BY name');
 
         return array_map('intval', array_column($rows, 'batch', 'name'));
     }
@@ -212,6 +274,14 @@ abstract class DatabaseTestCase extends ServiceTestCase
         $this->assertSame(1, (int)$statement->fetchColumn(), 'test must be able to hold the lock');
 
         return $other;
+    }
+
+    protected function assertMigrationLockHeldBy(PDO $holder): void
+    {
+        $statement = $holder->prepare('SELECT IS_USED_LOCK(?) = CONNECTION_ID()');
+        $statement->execute([SchemaRepository::LOCK_NAME]);
+
+        $this->assertSame(1, (int)$statement->fetchColumn(), 'the holder must still own the migration lock');
     }
 
     protected function isMigrationLockFree(): bool
@@ -231,25 +301,25 @@ abstract class DatabaseTestCase extends ServiceTestCase
 
     protected function insertCategory(string $name, ?string $slug = null): int
     {
-        $statement = $this->pdo->prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)');
+        $statement = $this->pdo()->prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)');
         $statement->execute([$name, $slug ?? strtolower($name), "About $name"]);
 
-        return (int)$this->pdo->lastInsertId();
+        return (int)$this->pdo()->lastInsertId();
     }
 
     protected function insertArticle(string $title = 'Title'): int
     {
-        $statement = $this->pdo->prepare(
+        $statement = $this->pdo()->prepare(
             'INSERT INTO articles (title, announce, content) VALUES (?, ?, ?)',
         );
         $statement->execute([$title, 'Announce', 'Content']);
 
-        return (int)$this->pdo->lastInsertId();
+        return (int)$this->pdo()->lastInsertId();
     }
 
     protected function countRows(string $table): int
     {
-        return (int)$this->pdo->query("SELECT COUNT(*) FROM `$table`")->fetchColumn();
+        return (int)$this->fetchValue("SELECT COUNT(*) FROM `$table`");
     }
 
     private function connect(?string $database): PDO
@@ -281,6 +351,6 @@ abstract class DatabaseTestCase extends ServiceTestCase
      */
     protected function inheritedEnv(): array
     {
-        return array_filter(getenv(), static fn($value): bool => is_string($value));
+        return array_map('strval', getenv());
     }
 }

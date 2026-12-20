@@ -94,7 +94,7 @@ final class CategoryViewsRepositoryTest extends DatabaseTestCase
     private function linkViewsByArticle(): array
     {
         $map = [];
-        foreach ($this->pdo()->query('SELECT article_id, views FROM article_category ORDER BY article_id') as $row) {
+        foreach ($this->fetchRows('SELECT article_id, views FROM article_category ORDER BY article_id') as $row) {
             $map[(int)$row['article_id']] = (int)$row['views'];
         }
 

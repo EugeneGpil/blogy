@@ -22,7 +22,7 @@ final class Database
      */
     public function fetchAll(string $sql, array $params = []): array
     {
-        return $this->run($sql, $params, static fn(PDOStatement $statement): QueryOutcome => QueryOutcome::fromRows($statement->fetchAll()))->result;
+        return $this->run($sql, $params, static fn(PDOStatement $statement): QueryOutcome => QueryOutcome::fromRows(array_values($statement->fetchAll())))->result;
     }
 
     /**
@@ -70,7 +70,7 @@ final class Database
     }
 
     /**
-     * @template T
+     * @template T of array<mixed>|int|float|string|null
      * @param string $sql
      * @param list<int|float|string|bool|null> $params
      * @param callable(PDOStatement): QueryOutcome<T> $read

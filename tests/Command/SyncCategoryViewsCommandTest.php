@@ -175,13 +175,13 @@ final class SyncCategoryViewsCommandTest extends DatabaseTestCase
 
         $this->command()->run($this->input());
 
-        $article = $this->pdo()->query('SELECT created_at, updated_at, views FROM articles WHERE id = 1')->fetch();
+        $article = $this->fetchExistingRow('SELECT created_at, updated_at, views FROM articles WHERE id = 1');
         $this->assertSame('2020-01-01 00:00:00', $article['updated_at']);
         $this->assertSame('2020-01-01 00:00:00', $article['created_at']);
         $this->assertSame(5, (int)$article['views']);
         $this->assertSame(
             '2024-01-02 03:04:05',
-            $this->pdo()->query('SELECT published_at FROM article_category WHERE article_id = 1')->fetchColumn(),
+            $this->fetchValue('SELECT published_at FROM article_category WHERE article_id = 1'),
         );
     }
 
@@ -213,7 +213,7 @@ final class SyncCategoryViewsCommandTest extends DatabaseTestCase
 
         $this->command()->run($this->input());
 
-        $stored = $this->pdo()->query("SELECT last_run_at FROM scheduled_commands WHERE name = 'sync-category-views'")->fetchColumn();
+        $stored = $this->fetchValue("SELECT last_run_at FROM scheduled_commands WHERE name = 'sync-category-views'");
         $this->assertSame('2024-01-02 03:04:05', $stored);
     }
 
@@ -288,7 +288,7 @@ final class SyncCategoryViewsCommandTest extends DatabaseTestCase
     private function linkViews(): array
     {
         $map = [];
-        $rows = $this->pdo()->query('SELECT article_id, category_id, views FROM article_category ORDER BY article_id, category_id');
+        $rows = $this->fetchRows('SELECT article_id, category_id, views FROM article_category ORDER BY article_id, category_id');
         foreach ($rows as $row) {
             $map[(int)$row['article_id']][(int)$row['category_id']] = (int)$row['views'];
         }

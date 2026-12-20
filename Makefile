@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 SASS := node_modules/.bin/sass --style=compressed assets/scss/app.scss public/css/app.css
 
-.PHONY: up down ps logs css css-watch composer db-grant console seed validate lint test stan cs shell mysql check
+.PHONY: up down ps logs css css-watch composer db-grant console seed validate lint test stan cs cs-fix shell mysql check
 
 up:
 	$(COMPOSE) up -d --build
@@ -60,6 +60,9 @@ stan:
 
 cs:
 	$(COMPOSE) exec php composer cs
+
+cs-fix:
+	$(COMPOSE) exec php composer cs:fix
 
 shell:
 	$(COMPOSE) exec php bash

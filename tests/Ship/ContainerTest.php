@@ -237,6 +237,7 @@ final class ContainerTest extends TestCase
     #[DataProvider('refusedTypes')]
     public function it_refuses_a_class_that_cannot_be_instantiated(string $class): void
     {
+        /** @var class-string $class */
         $this->expectException(ContainerException::class);
         $this->expectExceptionMessage('not an instantiable class');
 

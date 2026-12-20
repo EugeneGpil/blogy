@@ -41,7 +41,7 @@ final class ConnectionFactoryTest extends DatabaseTestCase
         $pdo = $this->create();
 
         $this->assertInstanceOf(PDO::class, $pdo);
-        $this->assertSame($this->databaseName(), $pdo->query('SELECT DATABASE()')->fetchColumn());
+        $this->assertSame($this->databaseName(), $this->fetchValue('SELECT DATABASE()', connection: $pdo));
     }
 
     #[Test]
@@ -60,7 +60,7 @@ final class ConnectionFactoryTest extends DatabaseTestCase
         $pdo = $this->create();
 
         $this->assertSame(PDO::FETCH_ASSOC, $pdo->getAttribute(PDO::ATTR_DEFAULT_FETCH_MODE));
-        $this->assertSame(['one' => 1], $pdo->query('SELECT 1 AS one')->fetch());
+        $this->assertSame(['one' => 1], $this->fetchExistingRow('SELECT 1 AS one', connection: $pdo));
     }
 
     #[Test]
@@ -76,9 +76,9 @@ final class ConnectionFactoryTest extends DatabaseTestCase
     {
         $pdo = $this->create();
 
-        $this->assertSame('utf8mb4', $pdo->query('SELECT @@character_set_client')->fetchColumn());
-        $this->assertSame('utf8mb4', $pdo->query('SELECT @@character_set_connection')->fetchColumn());
-        $this->assertSame("\u{1F680}", $pdo->query("SELECT CONVERT(_utf8mb4 0xF09F9A80 USING utf8mb4)")->fetchColumn());
+        $this->assertSame('utf8mb4', $this->fetchValue('SELECT @@character_set_client', connection: $pdo));
+        $this->assertSame('utf8mb4', $this->fetchValue('SELECT @@character_set_connection', connection: $pdo));
+        $this->assertSame("\u{1F680}", $this->fetchValue('SELECT CONVERT(_utf8mb4 0xF09F9A80 USING utf8mb4)', connection: $pdo));
     }
 
     #[Test]

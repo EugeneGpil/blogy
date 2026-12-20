@@ -15,9 +15,9 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\ServiceTestCase;
 use Tests\Ship\Console\Fixture\EchoCommand;
-use Tests\Ship\Console\Fixture\TypeErrorCommand;
 use Tests\Ship\Console\Fixture\FailingCommand;
 use Tests\Ship\Console\Fixture\ThrowingCommand;
+use Tests\Ship\Console\Fixture\TypeErrorCommand;
 
 final class CommandRunnerTest extends ServiceTestCase
 {

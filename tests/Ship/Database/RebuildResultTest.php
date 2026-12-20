@@ -42,6 +42,6 @@ final class RebuildResultTest extends TestCase
 
         $this->expectException(\Error::class);
 
-        $result->droppedTables = [];
+        (new \ReflectionProperty(RebuildResult::class, 'droppedTables'))->setValue($result, []);
     }
 }

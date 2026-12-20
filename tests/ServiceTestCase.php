@@ -29,6 +29,11 @@ abstract class ServiceTestCase extends TestCase
         return $this->getService(Paths::class);
     }
 
+    /**
+     * @param class-string $class
+     * @param Closure $factory
+     * @return Container
+     */
     protected function bindInNewContainer(string $class, Closure $factory): Container
     {
         $container = $this->newContainer();

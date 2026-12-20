@@ -281,10 +281,10 @@ final class SchemaRepositoryTest extends DatabaseTestCase
         $repository->recordApplied('0001_A.sql', 1);
 
         $this->assertSame(['0001_A.sql', '0001_a.sql'], $repository->findAppliedNames());
-        $statement = $this->pdo()->query(
+        $count = $this->fetchValue(
             "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'migrations' AND INDEX_NAME = 'idx_migrations_batch'",
         );
-        $this->assertSame(1, (int)$statement->fetchColumn());
+        $this->assertSame(1, (int)$count);
     }
 
     #[Test]
@@ -387,7 +387,7 @@ final class SchemaRepositoryTest extends DatabaseTestCase
         $repository = $this->schemaRepository();
 
         $this->assertFalse($repository->tryAcquireLock(1));
-        $this->assertNotNull($holder);
+        $this->assertMigrationLockHeldBy($holder);
     }
 
     #[Test]
@@ -405,7 +405,7 @@ final class SchemaRepositoryTest extends DatabaseTestCase
 
     private function foreignKeyChecks(): int
     {
-        return (int)$this->pdo()->query('SELECT @@FOREIGN_KEY_CHECKS')->fetchColumn();
+        return (int)$this->fetchValue('SELECT @@FOREIGN_KEY_CHECKS');
     }
 
     private function tableExists(string $table): bool

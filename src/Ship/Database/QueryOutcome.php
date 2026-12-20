@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Ship\Database;
 
 /**
- * @template T
+ * @template-covariant T of array<mixed>|int|float|string|null
  */
 final readonly class QueryOutcome
 {

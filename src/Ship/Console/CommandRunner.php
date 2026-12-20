@@ -16,7 +16,7 @@ final class CommandRunner
     private array $specs = [];
 
     /**
-     * @param Closure(string): Command $resolveCommand
+     * @param Closure(class-string<Command>): Command $resolveCommand
      */
     public function __construct(private readonly Closure $resolveCommand)
     {
@@ -39,7 +39,7 @@ final class CommandRunner
         }
 
         // Matches one angle-bracket placeholder: "<job name> <limit>" -> 2 matches.
-        $argumentCount = preg_match_all('/<[^>]+>/', $argumentPlaceholders);
+        $argumentCount = (int)preg_match_all('/<[^>]+>/', $argumentPlaceholders);
         $usage = trim("usage: php bin/console.php $name $argumentPlaceholders");
         $this->specs[$name] = new CommandSpec(
             name: $name,

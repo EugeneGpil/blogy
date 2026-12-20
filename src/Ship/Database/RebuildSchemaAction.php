@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Ship\Database;
 
-
 final class RebuildSchemaAction
 {
     public function __construct(

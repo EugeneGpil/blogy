@@ -6,8 +6,8 @@ namespace Tests\Ship\Database;
 
 use App\Ship\Console\Input;
 use App\Ship\Database\MigrateCommand;
-use App\Ship\Database\MigrationFile;
 use App\Ship\Database\MigrateRollbackCommand;
+use App\Ship\Database\MigrationFile;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
@@ -110,7 +110,7 @@ final class MigrateRollbackCommandTest extends DatabaseTestCase
 
         $this->assertTrue($this->hasTable('articles'));
         $this->assertSame(1, $this->countRows('migrations'));
-        $this->assertNotNull($holder);
+        $this->assertMigrationLockHeldBy($holder);
     }
 
     #[Test]

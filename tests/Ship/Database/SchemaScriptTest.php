@@ -60,7 +60,7 @@ final class SchemaScriptTest extends ServiceTestCase
     #[Test]
     public function it_returns_a_list_with_sequential_keys(): void
     {
-        $this->assertSame([0, 1], array_keys($this->getService(SchemaScript::class)->splitStatements(";SELECT 1;;SELECT 2;")));
+        $this->assertSame([0, 1], array_keys($this->getService(SchemaScript::class)->splitStatements(';SELECT 1;;SELECT 2;')));
     }
 
     #[Test]

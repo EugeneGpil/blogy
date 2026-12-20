@@ -45,14 +45,17 @@ final class MigrationLockTaskTest extends DatabaseTestCase
     {
         $thrown = new UnexpectedValueException('boom');
 
+        $caught = null;
+
         try {
             $this->migrationLockTask()->run(static function () use ($thrown): array {
                 throw $thrown;
             });
-            $this->fail('the exception must pass through');
-        } catch (UnexpectedValueException $caught) {
-            $this->assertSame($thrown, $caught);
+        } catch (UnexpectedValueException $e) {
+            $caught = $e;
         }
+
+        $this->assertSame($thrown, $caught, 'the exception must pass through');
 
         $this->assertTrue($this->isMigrationLockFree());
     }
@@ -70,20 +73,20 @@ final class MigrationLockTaskTest extends DatabaseTestCase
     public function it_refuses_with_a_clear_message_and_does_not_run_the_work_while_another_connection_holds_the_lock(): void
     {
         $holder = $this->holdMigrationLockElsewhere();
-        $ran = false;
+        $hasRun = false;
 
+        $recordRunMigration = static function () use (&$hasRun): array {
+            $hasRun = true;
+
+            return [];
+        };
+
+        $this->expectExceptionObject(new RuntimeException('another migrate is running'));
         try {
-            $this->migrationLockTask()->run(static function () use (&$ran): array {
-                $ran = true;
-
-                return [];
-            });
-            throw new \LogicException('expected a RuntimeException: a held lock must refuse');
-        } catch (RuntimeException $e) {
-            $this->assertSame('another migrate is running', $e->getMessage());
+            $this->migrationLockTask()->run($recordRunMigration);
+        } finally {
+            $this->assertFalse($hasRun);
+            $this->assertMigrationLockHeldBy($holder);
         }
-
-        $this->assertFalse($ran);
-        $this->assertNotNull($holder);
     }
 }

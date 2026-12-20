@@ -34,7 +34,7 @@ final class SchemaTest extends DatabaseTestCase
     #[DataProvider('tables')]
     public function it_uses_innodb_and_utf8mb4_collation_on_every_table(string $table): void
     {
-        $row = $this->fetchOne(
+        $row = $this->fetchExistingRow(
             'SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
             [$this->databaseName(), $table],
         );
@@ -80,7 +80,7 @@ final class SchemaTest extends DatabaseTestCase
     #[DataProvider('columns')]
     public function it_declares_the_column_type_and_not_null(string $table, string $column, string $type, string $nullable): void
     {
-        $row = $this->fetchOne(
+        $row = $this->findRow(
             'SELECT COLUMN_TYPE, IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
             [$this->databaseName(), $table, $column],
         );
@@ -94,7 +94,7 @@ final class SchemaTest extends DatabaseTestCase
     public function it_has_no_slug_or_image_column_on_articles(): void
     {
         $names = array_column(
-            $this->fetchAll('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'articles']),
+            $this->fetchRows('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'articles']),
             'COLUMN_NAME',
         );
 
@@ -106,7 +106,7 @@ final class SchemaTest extends DatabaseTestCase
     public function it_auto_increments_the_id_of_every_table_that_has_one(): void
     {
         foreach (['categories', 'articles', 'images'] as $table) {
-            $row = $this->fetchOne(
+            $row = $this->fetchExistingRow(
                 "SELECT EXTRA, COLUMN_KEY FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = 'id'",
                 [$this->databaseName(), $table],
             );
@@ -142,7 +142,7 @@ final class SchemaTest extends DatabaseTestCase
     #[DataProvider('indexes')]
     public function it_has_the_named_index_with_columns_in_order(string $table, string $index, array $columns, bool $isUnique): void
     {
-        $rows = $this->fetchAll(
+        $rows = $this->fetchRows(
             'SELECT COLUMN_NAME, NON_UNIQUE FROM information_schema.STATISTICS
              WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ? ORDER BY SEQ_IN_INDEX',
             [$this->databaseName(), $table, $index],
@@ -160,7 +160,7 @@ final class SchemaTest extends DatabaseTestCase
             ['article_category', 'idx_article_category_category_views', ['A', 'D', 'D']],
         ];
         foreach ($expected as [$table, $index, $directions]) {
-            $rows = $this->fetchAll(
+            $rows = $this->fetchRows(
                 'SELECT COLLATION FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ? ORDER BY SEQ_IN_INDEX',
                 [$this->databaseName(), $table, $index],
             );
@@ -172,11 +172,11 @@ final class SchemaTest extends DatabaseTestCase
     public function it_has_no_published_at_column_or_index_on_articles(): void
     {
         $columns = array_column(
-            $this->fetchAll('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'articles']),
+            $this->fetchRows('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'articles']),
             'COLUMN_NAME',
         );
         $indexes = array_column(
-            $this->fetchAll('SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'articles']),
+            $this->fetchRows('SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'articles']),
             'INDEX_NAME',
         );
 
@@ -187,7 +187,7 @@ final class SchemaTest extends DatabaseTestCase
     #[Test]
     public function it_has_no_idx_articles_views_anywhere(): void
     {
-        $rows = $this->fetchAll(
+        $rows = $this->fetchRows(
             "SELECT TABLE_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND INDEX_NAME = 'idx_articles_views'",
             [$this->databaseName()],
         );
@@ -202,7 +202,7 @@ final class SchemaTest extends DatabaseTestCase
         $article = $this->insertArticle();
         $this->link($article, $category);
 
-        $row = $this->fetchOne('SELECT views FROM article_category WHERE article_id = ?', [$article]);
+        $row = $this->fetchExistingRow('SELECT views FROM article_category WHERE article_id = ?', [$article]);
 
         $this->assertSame(0, (int)$row['views']);
     }
@@ -210,7 +210,7 @@ final class SchemaTest extends DatabaseTestCase
     #[Test]
     public function it_stores_variants_as_ascii_with_a_case_sensitive_collation(): void
     {
-        $row = $this->fetchOne(
+        $row = $this->fetchExistingRow(
             "SELECT CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.COLUMNS
              WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'images' AND COLUMN_NAME = 'variant'",
             [$this->databaseName()],
@@ -230,7 +230,7 @@ final class SchemaTest extends DatabaseTestCase
     #[Test]
     public function it_declares_exactly_the_four_variants_in_order(): void
     {
-        $row = $this->fetchOne(
+        $row = $this->fetchExistingRow(
             "SELECT COLUMN_TYPE FROM information_schema.COLUMNS
              WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'images' AND COLUMN_NAME = 'variant'",
             [$this->databaseName()],
@@ -245,7 +245,7 @@ final class SchemaTest extends DatabaseTestCase
     #[Test]
     public function it_stores_scheduled_job_names_as_ascii_bin(): void
     {
-        $row = $this->fetchOne(
+        $row = $this->fetchExistingRow(
             "SELECT CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.COLUMNS
              WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'scheduled_commands' AND COLUMN_NAME = 'name'",
             [$this->databaseName()],
@@ -267,7 +267,7 @@ final class SchemaTest extends DatabaseTestCase
     #[Test]
     public function it_has_no_foreign_key_on_scheduled_commands(): void
     {
-        $row = $this->fetchOne(
+        $row = $this->fetchExistingRow(
             "SELECT COUNT(*) AS total FROM information_schema.TABLE_CONSTRAINTS
              WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'scheduled_commands' AND CONSTRAINT_TYPE = 'FOREIGN KEY'",
             [$this->databaseName()],
@@ -279,7 +279,7 @@ final class SchemaTest extends DatabaseTestCase
     #[Test]
     public function it_does_not_keep_the_old_category_only_index(): void
     {
-        $rows = $this->fetchAll(
+        $rows = $this->fetchRows(
             "SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'article_category' AND INDEX_NAME = 'idx_article_category_category'",
             [$this->databaseName()],
         );
@@ -319,12 +319,12 @@ final class SchemaTest extends DatabaseTestCase
     #[DataProvider('foreignKeys')]
     public function it_cascades_deletes_through_each_article_category_foreign_key(string $name, string $column, string $parent): void
     {
-        $rule = $this->fetchOne(
+        $rule = $this->findRow(
             'SELECT DELETE_RULE, REFERENCED_TABLE_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS
              WHERE CONSTRAINT_SCHEMA = ? AND CONSTRAINT_NAME = ?',
             [$this->databaseName(), $name],
         );
-        $usage = $this->fetchOne(
+        $usage = $this->fetchExistingRow(
             'SELECT COLUMN_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE
              WHERE TABLE_SCHEMA = ? AND CONSTRAINT_NAME = ?',
             [$this->databaseName(), $name],
@@ -340,7 +340,7 @@ final class SchemaTest extends DatabaseTestCase
     #[Test]
     public function it_has_no_foreign_key_on_images(): void
     {
-        $row = $this->fetchOne(
+        $row = $this->fetchExistingRow(
             "SELECT COUNT(*) AS total FROM information_schema.TABLE_CONSTRAINTS
              WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'images' AND CONSTRAINT_TYPE = 'FOREIGN KEY'",
             [$this->databaseName()],
@@ -466,7 +466,7 @@ final class SchemaTest extends DatabaseTestCase
     public function it_has_no_format_column_on_images(): void
     {
         $names = array_column(
-            $this->fetchAll('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'images']),
+            $this->fetchRows('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'images']),
             'COLUMN_NAME',
         );
 
@@ -502,7 +502,7 @@ final class SchemaTest extends DatabaseTestCase
         );
         $statement->execute([$title, "\u{1F4A1}", "\u{1F680} body"]);
 
-        $row = $this->fetchOne('SELECT title, announce, content FROM articles', []);
+        $row = $this->fetchExistingRow('SELECT title, announce, content FROM articles', []);
 
         $this->assertSame($title, $row['title']);
         $this->assertSame("\u{1F4A1}", $row['announce']);
@@ -514,7 +514,7 @@ final class SchemaTest extends DatabaseTestCase
     {
         $id = $this->insertArticle();
 
-        $row = $this->fetchOne('SELECT views FROM articles WHERE id = ?', [$id]);
+        $row = $this->fetchExistingRow('SELECT views FROM articles WHERE id = ?', [$id]);
 
         $this->assertSame(0, (int)$row['views']);
     }
@@ -527,7 +527,7 @@ final class SchemaTest extends DatabaseTestCase
         $this->pdo()->exec("UPDATE articles SET views = views + 1 WHERE id = $id");
         $this->pdo()->exec("UPDATE articles SET views = views + 1 WHERE id = $id");
 
-        $this->assertSame(2, (int)$this->fetchOne('SELECT views FROM articles WHERE id = ?', [$id])['views']);
+        $this->assertSame(2, (int)$this->fetchExistingRow('SELECT views FROM articles WHERE id = ?', [$id])['views']);
     }
 
     #[Test]
@@ -535,7 +535,7 @@ final class SchemaTest extends DatabaseTestCase
     {
         $id = $this->insertArticle();
 
-        $row = $this->fetchOne('SELECT created_at, updated_at FROM articles WHERE id = ?', [$id]);
+        $row = $this->fetchExistingRow('SELECT created_at, updated_at FROM articles WHERE id = ?', [$id]);
 
         $this->assertNotNull($row['created_at']);
         $this->assertNotNull($row['updated_at']);
@@ -549,7 +549,7 @@ final class SchemaTest extends DatabaseTestCase
 
         $this->pdo()->exec("UPDATE articles SET title = 'Changed' WHERE id = $id");
 
-        $row = $this->fetchOne('SELECT created_at, updated_at FROM articles WHERE id = ?', [$id]);
+        $row = $this->fetchExistingRow('SELECT created_at, updated_at FROM articles WHERE id = ?', [$id]);
         $this->assertSame('2020-01-01 00:00:00', $row['created_at']);
         $this->assertGreaterThan('2020-01-01 00:00:00', $row['updated_at']);
     }
@@ -563,7 +563,7 @@ final class SchemaTest extends DatabaseTestCase
         );
         $statement->execute(['Big', 'Announce', $body]);
 
-        $this->assertSame(200000, (int)$this->fetchOne('SELECT LENGTH(content) AS size FROM articles', [])['size']);
+        $this->assertSame(200000, (int)$this->fetchExistingRow('SELECT LENGTH(content) AS size FROM articles')['size']);
     }
 
     #[Test]
@@ -599,32 +599,5 @@ final class SchemaTest extends DatabaseTestCase
             return;
         }
         $this->fail('The database must reject this statement');
-    }
-
-    /**
-     * @param string $sql
-     * @param list<mixed> $params
-     * @return array<string, mixed>|null
-     */
-    private function fetchOne(string $sql, array $params): ?array
-    {
-        $statement = $this->pdo()->prepare($sql);
-        $statement->execute($params);
-        $row = $statement->fetch();
-
-        return $row === false ? null : $row;
-    }
-
-    /**
-     * @param string $sql
-     * @param list<mixed> $params
-     * @return list<array<string, mixed>>
-     */
-    private function fetchAll(string $sql, array $params): array
-    {
-        $statement = $this->pdo()->prepare($sql);
-        $statement->execute($params);
-
-        return $statement->fetchAll();
     }
 }

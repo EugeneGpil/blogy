@@ -1,0 +1,17 @@
+parameters:
+    level: 8
+    paths:
+        - src
+        - tests
+        - bin
+        - public
+        - config
+    tmpDir: var/phpstan
+    parallel:
+        maximumNumberOfProcesses: 4
+    ignoreErrors:
+        # the CLI SAPI defines $argv in the entry script scope
+        -
+            message: '#^Variable \$argv might not be defined\.$#'
+            identifier: variable.undefined
+            path: bin/console.php

@@ -67,6 +67,6 @@ final class ScheduleRunCommandTest extends DatabaseTestCase
 
     private function linkViews(): int
     {
-        return (int)$this->pdo()->query('SELECT views FROM article_category WHERE article_id = 1')->fetchColumn();
+        return (int)$this->fetchValue('SELECT views FROM article_category WHERE article_id = 1');
     }
 }

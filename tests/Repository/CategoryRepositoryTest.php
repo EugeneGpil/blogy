@@ -166,4 +166,46 @@ final class CategoryRepositoryTest extends DatabaseTestCase
 
         $this->assertSame(array_slice($ids, 0, 2), array_map(static fn(Category $c): int => $c->id, $categories));
     }
+
+    #[Test]
+    public function it_counts_zero_categories_in_an_empty_table(): void
+    {
+        $this->assertSame(0, $this->repository->countAll());
+    }
+
+    #[Test]
+    public function it_counts_all_categories(): void
+    {
+        $this->insertCategory('A');
+        $this->insertCategory('B');
+        $this->insertCategory('C');
+
+        $this->assertSame(3, $this->repository->countAll());
+    }
+
+    #[Test]
+    public function it_lists_category_slugs_ordered_by_slug_in_pages(): void
+    {
+        foreach (['delta', 'alpha', 'charlie', 'bravo', 'echo'] as $slug) {
+            $this->insertCategory(strtoupper($slug), $slug);
+        }
+
+        $this->assertSame(['alpha', 'bravo'], $this->repository->findSlugsPage(2, 0));
+        $this->assertSame(['charlie', 'delta'], $this->repository->findSlugsPage(2, 2));
+        $this->assertSame(['echo'], $this->repository->findSlugsPage(2, 4));
+    }
+
+    #[Test]
+    public function it_returns_no_slugs_for_an_offset_past_the_end(): void
+    {
+        $this->insertCategory('A', 'a');
+
+        $this->assertSame([], $this->repository->findSlugsPage(5, 10));
+    }
+
+    #[Test]
+    public function it_returns_no_slugs_without_categories(): void
+    {
+        $this->assertSame([], $this->repository->findSlugsPage(5, 0));
+    }
 }

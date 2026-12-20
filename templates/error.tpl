@@ -1,5 +1,4 @@
 {extends file="layout.tpl"}
-{block name="title"}{$page->heading} - Blogy{/block}
 {block name="content"}
     <section class="error-page">
         <p class="error-page__status">{$page->status}</p>

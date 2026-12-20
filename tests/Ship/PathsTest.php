@@ -87,6 +87,7 @@ final class PathsTest extends ServiceTestCase
             templatesFolder: 'templates',
             compileFolder: 'var/smarty/compile',
             uploadsFolder: 'public/uploads',
+            publicFolder: 'public',
             cssFile: 'public/css/app.css',
         );
     }

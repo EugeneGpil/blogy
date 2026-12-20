@@ -6,4 +6,5 @@ namespace App\Ship\View;
 
 interface Page
 {
+    public SeoMeta $seo { get; }
 }

@@ -7,6 +7,7 @@ namespace App\Task;
 use App\Models\ArticlePage;
 use App\Repository\ArticleRepository;
 use App\Repository\CategoryRepository;
+use App\Seo\SeoMetaBuilder;
 
 final class ArticlePageTask
 {
@@ -16,6 +17,7 @@ final class ArticlePageTask
     public function __construct(
         private readonly ArticleRepository $articleRepository,
         private readonly CategoryRepository $categoryRepository,
+        private readonly SeoMetaBuilder $seoBuilder,
     ) {
     }
 
@@ -23,9 +25,11 @@ final class ArticlePageTask
     {
         $article = $this->articleRepository->findBySlugOrFail($slug);
 
+        $seo = $this->seoBuilder->buildArticle($article);
+
         $categories = $this->categoryRepository->findByArticleId($article->id);
         if ($categories === []) {
-            return new ArticlePage($article, [], []);
+            return new ArticlePage($article, [], [], $seo);
         }
 
         return new ArticlePage(
@@ -36,6 +40,7 @@ final class ArticlePageTask
                 array_slice($categories, 0, self::SIMILAR_MAX_CATEGORIES),
                 self::SIMILAR_COUNT,
             ),
+            $seo,
         );
     }
 }

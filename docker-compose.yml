@@ -63,9 +63,9 @@ services:
       APP_URL: ${APP_URL}
     volumes:
       - ./:/var/www/html
-    # A failed tick is logged and the loop goes on; the sleep lines the next tick up with the minute.
-    # %-S has no leading zero: the shell would read 08 and 09 as bad octal numbers and the loop would crash.
-    command: sh -c 'while true; do php bin/console.php schedule:run; sleep $$((60 - $$(date +%-S))); done'
+    # A failed tick is logged and the loop goes on; the sleep lines the next tick up with the next multiple of 10 minutes.
+    # %-M and %-S have no leading zero: the shell would read 08 and 09 as bad octal numbers and the loop would crash.
+    command: sh -c 'while true; do php bin/console.php schedule:run; sleep $$((600 - ($$(date +%-M) % 10) * 60 - $$(date +%-S))); done'
     depends_on:
       db:
         condition: service_healthy

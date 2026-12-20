@@ -41,6 +41,7 @@ abstract class ConsoleTestCase extends DatabaseTestCase
         $env = array_merge(
             $this->inheritedEnv(),
             [
+                'APP_URL' => '',
                 'DB_HOST' => $this->readEnv('DB_HOST') ?? '127.0.0.1',
                 'DB_PORT' => $this->readEnv('DB_PORT') ?? '3306',
                 'DB_DATABASE' => $this->databaseName(),

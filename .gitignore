@@ -4,6 +4,9 @@
 
 /public/css/
 /public/uploads/
+/public/sitemap.xml
+/public/sitemap-*.xml
+/public/robots.txt
 
 /docker/mysql/dbdata/*
 !/docker/mysql/dbdata/.gitkeep

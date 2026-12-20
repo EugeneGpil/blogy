@@ -7,6 +7,7 @@ namespace App\Action;
 use App\Models\HomePage;
 use App\Repository\ArticleRepository;
 use App\Repository\CategoryRepository;
+use App\Seo\SeoMetaBuilder;
 
 final class ShowHomeAction
 {
@@ -17,6 +18,7 @@ final class ShowHomeAction
     public function __construct(
         private readonly CategoryRepository $categoryRepository,
         private readonly ArticleRepository $articleRepository,
+        private readonly SeoMetaBuilder $seoBuilder,
     ) {
     }
 
@@ -26,6 +28,7 @@ final class ShowHomeAction
 
         return new HomePage(
             $this->articleRepository->findLatestByCategories($categories, self::SECTION_ARTICLE_COUNT),
+            $this->seoBuilder->buildHome(),
         );
     }
 }

@@ -1079,4 +1079,46 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         return array_map(static fn(ArticleCard $card): int => $card->id, $cards);
     }
+
+    #[Test]
+    public function it_reports_zero_as_the_highest_id_of_an_empty_table(): void
+    {
+        $this->assertSame(0, $this->repository->findMaxId());
+    }
+
+    #[Test]
+    public function it_reports_the_highest_article_id(): void
+    {
+        $this->insertArticle();
+        $last = $this->insertArticle();
+
+        $this->assertSame($last, $this->repository->findMaxId());
+    }
+
+    #[Test]
+    public function it_lists_slugs_by_id_range_after_exclusive_through_inclusive_in_id_order(): void
+    {
+        $slugs = [];
+        for ($id = 1; $id <= 6; $id++) {
+            $slugs[$id] = $this->readArticleSlug($this->insertArticle());
+        }
+
+        $this->assertSame([$slugs[1], $slugs[2], $slugs[3]], $this->repository->findSlugsByIdRange(0, 3));
+        $this->assertSame([$slugs[3], $slugs[4]], $this->repository->findSlugsByIdRange(2, 4));
+        $this->assertSame([$slugs[6]], $this->repository->findSlugsByIdRange(5, 100));
+    }
+
+    #[Test]
+    public function it_skips_missing_ids_in_a_range_and_returns_nothing_for_an_empty_one(): void
+    {
+        foreach ([1, 2, 3, 7] as $id) {
+            $this->pdo()
+                ->prepare('INSERT INTO articles (id, title, slug, announce, content) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$id, "T$id", "slug-$id", 'A', 'C']);
+        }
+
+        $this->assertSame(['slug-1', 'slug-2', 'slug-3'], $this->repository->findSlugsByIdRange(0, 6));
+        $this->assertSame([], $this->repository->findSlugsByIdRange(3, 6));
+        $this->assertSame([], $this->repository->findSlugsByIdRange(5, 5));
+    }
 }

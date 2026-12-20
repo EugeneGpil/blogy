@@ -23,6 +23,7 @@ make css
 make console migrate
 make db-grant
 make seed
+make sitemap
 ```
 
 ### B. With docker compose only
@@ -35,13 +36,14 @@ docker compose run --rm node node_modules/.bin/sass --style=compressed assets/sc
 docker compose exec php php bin/console.php migrate
 docker compose exec db sh /docker-entrypoint-initdb.d/10-grant-test-databases.sh
 docker compose exec php php bin/console.php db:seed
+docker compose exec php php bin/console.php sitemap:generate
 ```
 
 Composer installs the packages into `vendor/`, the CSS step compiles `public/css/app.css` (run it again after changing SCSS),
 and `migrate` creates the tables. The grant step lets the app user create the throwaway `blogy_test*` databases the tests use
 (needed once on an existing data directory, automatic on an empty one). Seeding is optional and refuses a database that
-already has content. The `scheduler` container runs `schedule:run` every minute, so until `composer install` and `migrate`
-have run it logs one error a minute.
+already has content. The `scheduler` container runs `schedule:run` at start and then every 10 minutes, so until `composer install` and `migrate`
+have run it logs one error per tick.
 
 | make | docker compose |
 |---|---|
@@ -54,13 +56,14 @@ have run it logs one error a minute.
 | `make shell` | `docker compose exec php bash` |
 | `make console schedule:run` | `docker compose exec php php bin/console.php schedule:run` |
 | `make console category-views:sync` | `docker compose exec php php bin/console.php category-views:sync` |
+| `make sitemap` | `docker compose exec php php bin/console.php sitemap:generate` |
 | `make seed-fresh` | `docker compose exec php php bin/console.php db:seed --fresh` |
 
 ## Console
 
 Every command line task goes through one entry: `php bin/console.php <command> [arguments]`.
 `php bin/console.php list` prints the commands: `migrate`, `migrate:fresh`, `migrate:rollback`,
-`category-views:sync`, `db:seed` and `schedule:run`.
+`category-views:sync`, `db:seed`, `schedule:run` and `sitemap:generate`.
 
 `make console <command> [arguments]` runs the same entry in the php container; `make console` alone lists the commands.
 - Arguments that start with `-` can follow `--` (`make console -- --option`), but a word that contains `=` is read
@@ -147,8 +150,8 @@ Pages stay within a fixed number of queries, with no N+1 and no query in a loop:
 ## Views counter
 
 Opening an article runs `UPDATE articles SET views = views + 1`. The category page sorts by `article_category.views`, a derived
-copy written by `category-views:sync` in id-range batches. The scheduler runs it every 10 minutes, so it can be up to 10 minutes
-stale. `schedule:run` claims each due command with one atomic statement, so a command is never skipped and never runs twice at once.
+copy written by `category-views:sync` in id-range batches. The scheduler runs it every 10 minutes. The first run is at container start, off the grid; the next run is the first tick at least 9 minutes after it, and from then on runs fall on the :00, :10 ... grid. So the counts are up to 10 minutes
+stale on the grid and up to about 20 minutes in the first interval after start. `schedule:run` claims each due command with one atomic statement, so a command is never skipped and never runs twice at once.
 
 ## Seeder
 
@@ -171,7 +174,7 @@ tests/          PHPUnit tests
 
 ## Decisions and trade-offs
 
-- Category views are a derived copy refreshed by the scheduler: sorting by views reads one index, at the cost of up to 10 minutes of staleness.
+- Category views are a derived copy refreshed by the scheduler: sorting by views reads one index, at the cost of up to 10 minutes of staleness once the grid is in place.
 - `UNION ALL` branches were chosen over `LATERAL` and window functions, because each branch reads only the rows it needs from an index.
 - Similar articles only consider the newest 200 other articles per category and the first 10 categories, so an older article that shares several categories can be missed.
 - The home page shows at most 20 categories, which keeps its query bounded.

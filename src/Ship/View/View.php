@@ -30,6 +30,7 @@ final class View
         $this->smarty->setCaching(Smarty::CACHING_OFF);
         $this->smarty->assign('cssModifiedAt', $this->readCssModifiedAt($paths));
         $this->registerUrlFunctions($urls);
+        $this->registerJsonLdFunction();
     }
 
     public function render(string $templateFile, ?Page $page = null): string
@@ -59,6 +60,29 @@ final class View
             'category_url',
             static fn(array $params): string => $urls->buildCategoryUrl((string)self::requireParam($params, 'category_url', 'slug')),
         );
+    }
+
+    private function registerJsonLdFunction(): void
+    {
+        $this->smarty->registerPlugin(
+            Smarty::PLUGIN_FUNCTION,
+            'json_ld',
+            static fn(array $params): string => self::renderJsonLd(self::requireParam($params, 'json_ld', 'schema')),
+        );
+    }
+
+    private static function renderJsonLd(?JsonLd $schema): string
+    {
+        if ($schema === null) {
+            return '';
+        }
+
+        $json = json_encode(
+            $schema->getJsonLdData(),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
+
+        return '<script type="application/ld+json">' . $json . '</script>';
     }
 
     /**

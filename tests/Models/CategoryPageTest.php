@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\CategoryPage;
 use App\Models\Pagination;
 use App\Models\SortLink;
+use App\Ship\View\SeoMeta;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -21,7 +22,8 @@ final class CategoryPageTest extends TestCase
         $pagination = new Pagination(1, 1, 12, 0, [1]);
         $links = [new SortLink('Latest', '/category?id=3&sort=date&order=asc', true)];
 
-        $page = new CategoryPage($category, SortDirection::Asc, $links, [], $pagination, '/category?id=3&sort=date&order=desc&page=');
+        $seo = SeoMeta::forErrorPage('x');
+        $page = new CategoryPage($category, SortDirection::Asc, $links, [], $pagination, '/category?id=3&sort=date&order=desc&page=', $seo);
 
         $this->assertSame($category, $page->category);
         $this->assertSame(SortDirection::Asc, $page->direction);
@@ -29,5 +31,6 @@ final class CategoryPageTest extends TestCase
         $this->assertSame([], $page->articles);
         $this->assertSame($pagination, $page->pagination);
         $this->assertSame('/category?id=3&sort=date&order=desc&page=', $page->pageUrlPrefix);
+        $this->assertSame($seo, $page->seo);
     }
 }

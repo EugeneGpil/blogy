@@ -16,4 +16,9 @@ final readonly class CategoryQuery
         public int $page,
     ) {
     }
+
+    public function isDefaultOrder(): bool
+    {
+        return $this->sort === ArticleSort::Date && $this->direction === SortDirection::Desc;
+    }
 }

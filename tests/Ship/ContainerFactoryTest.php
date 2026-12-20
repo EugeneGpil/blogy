@@ -89,7 +89,7 @@ final class ContainerFactoryTest extends ServiceTestCase
         $root = $this->temporaryRoot(
             commands: '[]',
             schedule: '[]',
-            paths: "['migrations' => 'm', 'templates' => 't', 'compile' => 'c', 'uploads' => 'u']",
+            paths: "['migrations' => 'm', 'templates' => 't', 'compile' => 'c', 'uploads' => 'u', 'public' => 'p']",
         );
 
         $this->expectException(LogicException::class);
@@ -156,13 +156,16 @@ final class ContainerFactoryTest extends ServiceTestCase
     }
 
     #[Test]
-    public function it_schedules_the_category_views_sync_every_ten_minutes(): void
+    public function it_schedules_the_category_views_sync_every_ten_minutes_and_the_sitemap_daily(): void
     {
         $schedule = $this->loadContainer()->get(Schedule::class);
 
-        $this->assertCount(1, $schedule->commands);
-        $this->assertSame('category-views:sync', $schedule->commands[0]->commandName);
-        $this->assertSame(10, $schedule->commands[0]->everyMinutes);
+        $this->assertCount(2, $schedule->commands);
+        $everyMinutes = [];
+        foreach ($schedule->commands as $scheduled) {
+            $everyMinutes[$scheduled->commandName] = $scheduled->everyMinutes;
+        }
+        $this->assertSame(['category-views:sync' => 10, 'sitemap:generate' => 24 * 60], $everyMinutes);
     }
 
     #[Test]
@@ -241,7 +244,7 @@ final class ContainerFactoryTest extends ServiceTestCase
         }
     }
 
-    private function temporaryRoot(string $commands, string $schedule, string $paths = "['migrations' => 'migrations', 'templates' => 'tpl', 'compile' => 'var/compile', 'uploads' => 'up', 'css' => 'pub/app.css']", string $routes = '[]'): string
+    private function temporaryRoot(string $commands, string $schedule, string $paths = "['migrations' => 'migrations', 'templates' => 'tpl', 'compile' => 'var/compile', 'uploads' => 'up', 'public' => 'pub', 'css' => 'pub/app.css']", string $routes = '[]'): string
     {
         $root = sys_get_temp_dir() . '/blogy_root_' . getmypid() . '_' . bin2hex(random_bytes(3));
         mkdir("$root/config", 0777, true);

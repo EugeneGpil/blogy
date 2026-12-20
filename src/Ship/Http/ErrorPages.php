@@ -6,6 +6,7 @@ namespace App\Ship\Http;
 
 use App\Ship\Debug;
 use App\Ship\View\ErrorPage;
+use App\Ship\View\SeoMeta;
 use App\Ship\View\View;
 use Throwable;
 
@@ -21,7 +22,7 @@ final class ErrorPages
 
     public function buildNotFound(): Response
     {
-        return $this->buildResponse(new ErrorPage(404, 'Page not found', ''));
+        return $this->buildResponse($this->buildPage(404, 'Page not found', ''));
     }
 
     /**
@@ -31,7 +32,7 @@ final class ErrorPages
     public function buildMethodNotAllowed(array $allowedMethods): Response
     {
         return $this->buildResponse(
-            new ErrorPage(405, 'Method not allowed', ''),
+            $this->buildPage(405, 'Method not allowed', ''),
             ['Allow' => implode(', ', $allowedMethods)],
         );
     }
@@ -41,11 +42,16 @@ final class ErrorPages
         $detail = $this->debug->isEnabled() ? $exception->getMessage() : '';
 
         try {
-            return $this->buildResponse(new ErrorPage(500, 'Server error', $detail));
+            return $this->buildResponse($this->buildPage(500, 'Server error', $detail));
         } catch (Throwable) {
             // a broken view must not be asked to render its own failure again
             return Response::text(500, 'Server Error');
         }
+    }
+
+    private function buildPage(int $status, string $heading, string $detail): ErrorPage
+    {
+        return new ErrorPage($status, $heading, $detail, SeoMeta::forErrorPage("$heading - Blogy"));
     }
 
     /**

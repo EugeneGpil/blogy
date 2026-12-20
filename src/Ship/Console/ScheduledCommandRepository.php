@@ -11,6 +11,9 @@ final class ScheduledCommandRepository
 {
     private const DATE_FORMAT = 'Y-m-d H:i:s';
 
+    // Ticks are 10 minutes apart on a wall-clock grid: jitter must not make a command miss its tick by a second.
+    private const int GRACE_SECONDS = 60;
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -25,7 +28,7 @@ final class ScheduledCommandRepository
         $statement->execute([
             $commandName,
             $now->format(self::DATE_FORMAT),
-            $now->modify("-$everyMinutes minutes")->format(self::DATE_FORMAT),
+            $now->modify("-$everyMinutes minutes +" . self::GRACE_SECONDS . ' seconds')->format(self::DATE_FORMAT),
         ]);
 
         return $statement->rowCount() > 0;

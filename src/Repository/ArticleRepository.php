@@ -43,6 +43,26 @@ final class ArticleRepository
         return $this->database->execute('UPDATE articles SET views = views + 1 WHERE id = ?', [$id]);
     }
 
+    public function findMaxId(): int
+    {
+        return (int)$this->database->fetchColumn('SELECT COALESCE(MAX(id), 0) FROM articles');
+    }
+
+    /**
+     * @param int $afterId
+     * @param int $throughId
+     * @return list<string>
+     */
+    public function findSlugsByIdRange(int $afterId, int $throughId): array
+    {
+        $rows = $this->database->fetchAll(
+            'SELECT slug FROM articles WHERE id > ? AND id <= ? ORDER BY id',
+            [$afterId, $throughId],
+        );
+
+        return array_map(static fn(array $row): string => (string)$row['slug'], $rows);
+    }
+
     public function findBySlugOrFail(string $slug): ArticleDetail
     {
         $row = $this->database->fetchOne(

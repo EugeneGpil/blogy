@@ -78,6 +78,7 @@ trap rollback ERR
 cd "$release_dir"
 docker compose up -d --no-build db php nginx scheduler </dev/null
 docker compose exec -T php php bin/console.php migrate </dev/null
+docker compose exec -T php php bin/console.php sitemap:generate </dev/null
 curl -fsS --max-time 15 -o /dev/null "$health_url" </dev/null
 trap - ERR
 

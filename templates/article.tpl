@@ -1,5 +1,4 @@
 {extends file="layout.tpl"}
-{block name="title"}{$page->article->title} - Blogy{/block}
 {block name="content"}
     {assign var="article" value=$page->article}
     {assign var="cover" value=$article->images->pickCover()}

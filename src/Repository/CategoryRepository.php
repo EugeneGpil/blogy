@@ -17,6 +17,26 @@ final class CategoryRepository
     ) {
     }
 
+    public function countAll(): int
+    {
+        return (int)$this->database->fetchColumn('SELECT COUNT(*) FROM categories');
+    }
+
+    /**
+     * @param int $limit
+     * @param int $offset
+     * @return list<string>
+     */
+    public function findSlugsPage(int $limit, int $offset): array
+    {
+        $rows = $this->database->fetchAll(
+            'SELECT slug FROM categories ORDER BY slug LIMIT ? OFFSET ?',
+            [$limit, $offset],
+        );
+
+        return array_map(static fn(array $row): string => (string)$row['slug'], $rows);
+    }
+
     public function findBySlugOrFail(string $slug): Category
     {
         $row = $this->database->fetchOne(

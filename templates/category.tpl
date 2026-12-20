@@ -1,5 +1,4 @@
 {extends file="layout.tpl"}
-{block name="title"}{$page->category->name} - Blogy{/block}
 {block name="content"}
     <header class="category-head">
         <h1 class="category-head__title">{$page->category->name}</h1>

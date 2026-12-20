@@ -6,16 +6,13 @@ namespace App\Models;
 
 use App\Enum\SortDirection;
 use App\Ship\View\Page;
+use App\Ship\View\SeoMeta;
 
 final readonly class CategoryPage implements Page
 {
     /**
-     * @param Category $category
-     * @param SortDirection $direction
      * @param list<SortLink> $sortLinks
      * @param list<ArticleCard> $articles
-     * @param Pagination $pagination
-     * @param string $pageUrlPrefix
      */
     public function __construct(
         public Category $category,
@@ -24,6 +21,7 @@ final readonly class CategoryPage implements Page
         public array $articles,
         public Pagination $pagination,
         public string $pageUrlPrefix,
+        public SeoMeta $seo,
     ) {
     }
 }

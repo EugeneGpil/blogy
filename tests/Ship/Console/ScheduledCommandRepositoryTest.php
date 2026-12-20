@@ -44,8 +44,38 @@ final class ScheduledCommandRepositoryTest extends DatabaseTestCase
         $repository = $this->repository();
         $repository->tryClaim('job', 10, $this->start);
 
-        $this->assertFalse($repository->tryClaim('job', 10, $this->start->modify('+9 minutes 59 seconds')));
+        $this->assertFalse($repository->tryClaim('job', 10, $this->start->modify('+8 minutes 59 seconds')));
         $this->assertSame('2024-03-10 12:00:00', $this->lastRunAt('job'));
+    }
+
+    #[Test]
+    public function it_grants_a_claim_nine_minutes_later_thanks_to_the_sixty_second_grace(): void
+    {
+        $repository = $this->repository();
+        $repository->tryClaim('job', 10, $this->start);
+
+        $this->assertTrue($repository->tryClaim('job', 10, $this->start->modify('+9 minutes')));
+        $this->assertSame('2024-03-10 12:09:00', $this->lastRunAt('job'));
+    }
+
+    #[Test]
+    public function it_still_grants_a_tick_that_lands_one_second_early_on_the_ten_minute_grid(): void
+    {
+        $repository = $this->repository();
+        $repository->tryClaim('job', 10, $this->start->modify('+1 second'));
+
+        $this->assertTrue($repository->tryClaim('job', 10, $this->start->modify('+10 minutes')));
+    }
+
+    #[Test]
+    public function it_refuses_a_second_claim_right_after_a_granted_one(): void
+    {
+        $repository = $this->repository();
+        $repository->tryClaim('job', 10, $this->start);
+        $repository->tryClaim('job', 10, $this->start->modify('+10 minutes'));
+
+        $this->assertFalse($repository->tryClaim('job', 10, $this->start->modify('+10 minutes')));
+        $this->assertFalse($repository->tryClaim('job', 10, $this->start->modify('+10 minutes 1 second')));
     }
 
     #[Test]
@@ -65,7 +95,7 @@ final class ScheduledCommandRepositoryTest extends DatabaseTestCase
         $repository->tryClaim('job', 10, $this->start);
         $repository->tryClaim('job', 10, $this->start->modify('+10 minutes'));
 
-        $this->assertFalse($repository->tryClaim('job', 10, $this->start->modify('+19 minutes')));
+        $this->assertFalse($repository->tryClaim('job', 10, $this->start->modify('+18 minutes 59 seconds')));
         $this->assertTrue($repository->tryClaim('job', 10, $this->start->modify('+20 minutes')));
     }
 
@@ -85,9 +115,10 @@ final class ScheduledCommandRepositoryTest extends DatabaseTestCase
     public function it_uses_the_interval_given_per_call(): void
     {
         $repository = $this->repository();
-        $repository->tryClaim('job', 1, $this->start);
+        $repository->tryClaim('job', 60, $this->start);
 
-        $this->assertTrue($repository->tryClaim('job', 1, $this->start->modify('+1 minute')));
+        $this->assertFalse($repository->tryClaim('job', 60, $this->start->modify('+58 minutes 59 seconds')));
+        $this->assertTrue($repository->tryClaim('job', 60, $this->start->modify('+59 minutes')));
     }
 
     #[Test]
@@ -158,7 +189,7 @@ final class ScheduledCommandRepositoryTest extends DatabaseTestCase
             $granted += $repository->tryClaim('job', 10, $this->start->modify("+$minute minutes")) ? 1 : 0;
         }
 
-        $this->assertSame(6, $granted);
+        $this->assertSame(7, $granted, 'claims at minutes 0, 9, 18, 27, 36, 45 and 54');
     }
 
     private function repository(): ScheduledCommandRepository

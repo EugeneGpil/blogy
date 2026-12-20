@@ -24,6 +24,8 @@ All pages are GET. A route is an exact path or a prefix ending in `/{slug}` in `
 | Category | `/category/{slug}` | path `slug` (required, lower case a-z0-9 and single hyphens, <= 100 chars), query `sort` (`date`\|`views`, default `date`), `order` (`asc`\|`desc`, default `desc`, anything else -> `desc`), `page` (int >= 1, default 1) |
 | Article | `/article/{slug}` | path `slug` (required, same rule as the category slug) |
 
+`/robots.txt` and `/sitemap*.xml` are static files in `public/`, served by nginx (a missing one is a 404 from nginx, never PHP). `sitemap:generate` writes them (daily via `config/schedule.php`; `make sitemap` or `make console sitemap:generate` runs it now). Files hold at most 49,000 URLs: `sitemap.xml` (the index), `sitemap-categories-N.xml` (home URL first), `sitemap-articles-N.xml` (id ranges of 49,000, empty ranges skipped). The command needs `APP_URL` and exits 1 without it. SEO tags come from `SeoMeta` on every page (`App\Seo\SeoMetaBuilder`); `APP_URL` is required and its absence is a 500. Non-default category sorts are `noindex,follow` with the default-order canonical.
+
 Page URLs are built only by `App\Ship\Http\UrlGenerator`; templates reach it through the `home_url`, `article_url` and `category_url` functions registered in `View`, never a hardcoded href.
 
 Unknown path -> 404. A slug failing the Router pattern or a missing record -> 404; `/category`, `/category/`, `/article`, `/article/` and `/article?id=3` -> 404. A HEAD request does not count a view. `sort` outside the whitelist -> default.
@@ -52,7 +54,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   that ranks and trims). Otherwise the Action calls the repository itself. One public method `run()`. A Task
   is the leaf: it calls a Repository, never another Task or an Action. The chain is never deeper than
   Controller -> Action -> Task. Helpers a Task needs are plain classes with a domain verb, never `run()`.
-- **Plain helpers** - `src/Pagination/` holds the paging window rule shared by pages (`Paginator`); like Task helpers they are plain classes with a domain verb, never `run()`.
+- **Plain helpers** - `src/Pagination/` holds the paging window rule shared by pages (`Paginator`); `src/Seo/` holds `SeoMetaBuilder`, `SitemapPaging`, `SitemapUrlBuilder`, `SitemapFileName` and `SitemapFiles` (the only class that writes files); like Task helpers they are plain classes with a domain verb, never `run()`.
 - **Repository** - holds all SQL for one table family and runs it through `Database` (blog repositories; the Ship migrate and scheduler repositories keep PDO: multi-statement scripts, locks). Returns Entities.
 - **Factory** - a plain class in `src/Factory` that builds a Model from row values or plain scalars. Called only by repositories; no SQL, no state, one domain verb per method (`create...`); constructor-injected like any collaborator.
 - **Ship** (`src/Ship/`) - shared framework-like infrastructure with no business meaning: `Container`, `ContainerException`, `Debug`,
@@ -78,15 +80,17 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   | Category | 3 |
   | Article | 4 |
 
+  `sitemap:generate` is a console run, not a page: 2 count/max statements plus one LIMIT or id-range read per 5,000 rows, on `uq_categories_slug` and the articles primary key, no new index.
+
 - Every `WHERE`, `JOIN` and `ORDER BY` is served by an index in `database/migrations/`; an article is found by `uq_articles_slug`.
 - `articles.views` has no index and changes only through `UPDATE articles SET views = views + 1 WHERE id = ?`.
-  `article_category.views` is a derived copy written by the `category-views:sync` command (every 10 minutes, up
-  to 10 minutes stale) in id-range batches and, for the initial value, by the seeder. The category page sorts by views through
+  `article_category.views` is a derived copy written by the `category-views:sync` command (every 10 minutes on the tick grid, up
+  to 10 minutes stale; the first interval after an off-grid container start can run to about 20 minutes) in id-range batches and, for the initial value, by the seeder. The category page sorts by views through
   `idx_article_category_category_views (category_id, views DESC, article_id DESC)`; ascending orders read the same two indexes backward.
 - Scheduler: `bin/console.php schedule:run` (the only scheduling command) -> `ScheduleRunCommand` -> `RunDueScheduledCommandsAction`.
   The Action claims each scheduled command (`Schedule` of `ScheduledCommand`) through `Ship/Console/ScheduledCommandRepository` and the
   `scheduled_commands` table (one atomic statement, so a due command is never skipped and never runs twice at once; a failed run is not retried before the next interval),
-  and `ScheduleRunCommand` runs the claimed ones through `CommandRunner`. That second leg re-enters the runner, so the chain depth is counted from each Command, not from the entry. The claim compares whole seconds, so a late tick can push an interval of N minutes to N+1.
+  and `ScheduleRunCommand` runs the claimed ones through `CommandRunner`. That second leg re-enters the runner, so the chain depth is counted from each Command, not from the entry. The claim compares whole seconds: a command is due when its last run is at least the interval minus 60 seconds (a grace) old, so a 10-minute command runs at every grid tick (the first tick after an off-grid start may skip it). An N-minute interval is checked on the 10-minute grid, so intervals stay multiples of 10 minutes in `config/schedule.php`.
   A manual run is its own command: `category-views:sync` -> `SyncCategoryViewsCommand` -> `SyncCategoryViewsAction`, with no claim.
 - `bin/console.php` and `public/index.php` are entry points and composition roots: they get services from `App\Ship\Container`,
   print results and hold no SQL. `config/` holds plain arrays only, no code (`commands.php`, `schedule.php`, `paths.php`, `routes.php`); `App\Ship\ContainerFactory` reads them and builds the container, reached through `bin/bootstrap.php` (autoload, then the factory, given the project root as `dirname(__DIR__)`). Paths are absolute: a class that needs one takes `App\Ship\Paths` (built by the factory from the root and `config/paths.php`; `resolvePath('config/x.php')`, `getMigrationsDirectory()`), never `..` segments, `dirname(__DIR__, N)` or a global constant. `bin/console.php` and `public/index.php` require it.
@@ -106,7 +110,8 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 ## Docker and delivery
 
 `make up` (`docker compose up -d --build`), then `make composer`, `make css` and `make console migrate`, must give a working site with no manual SQL: nginx (host port from `.env`, root `public/`),
-php-fpm (8.6, `pdo_mysql`, `gd`, Composer, a `node` tool container, run by `make css`, that builds the CSS), mysql 9.7 with a healthcheck, and a `scheduler` service (the php image) that runs `php bin/console.php schedule:run` every minute.
+php-fpm (8.6, `pdo_mysql`, `gd`, Composer, a `node` tool container, run by `make css`, that builds the CSS), mysql 9.7 with a healthcheck, and a `scheduler` service (the php image) that runs `php bin/console.php schedule:run` at start and then every 10 minutes (on the :00, :10, :20 ... wall-clock grid).
+Generated sitemap files and `robots.txt` live in `public/` (gitignored); `make up` does not create them, so run `make sitemap` once (or wait for the scheduler's first tick).
 `make db-grant` lets the app user create the throwaway `blogy_test*` databases the tests use (once on an existing
 data dir, automatic on an empty one). `make console schedule:run` runs one scheduler tick, `make console category-views:sync` runs the views sync now, `make seed` fills an empty database and `make seed-fresh` replaces the content. `make console <command> [arguments]` is the one Makefile entry for every console command.
 Credentials, the published port (`APP_PORT`) and the base URL (`APP_URL`, for example `http://blogy.lc`) come

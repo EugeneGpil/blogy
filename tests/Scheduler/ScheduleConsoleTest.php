@@ -12,6 +12,8 @@ use Tests\Ship\Console\ProcessResult;
 
 final class ScheduleConsoleTest extends ConsoleTestCase
 {
+    private const SITEMAP_REFUSED = "schedule: sitemap: APP_URL must be set to the public site address\n";
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -25,9 +27,9 @@ final class ScheduleConsoleTest extends ConsoleTestCase
 
         $result = $this->runScheduleTick();
 
-        $this->assertSame(0, $result->exitCode, $result->stderr);
-        $this->assertSame("category-views: 1 rows synced\n", $result->stdout);
-        $this->assertSame('', $result->stderr);
+        $this->assertStringStartsWith("category-views: 1 rows synced\n", $result->stdout);
+        $this->assertSame(self::SITEMAP_REFUSED, $result->stderr);
+        $this->assertSame(1, $result->exitCode);
         $this->assertSame(5, $this->linkViews());
     }
 
@@ -51,8 +53,8 @@ final class ScheduleConsoleTest extends ConsoleTestCase
     {
         $result = $this->runScheduleTick();
 
-        $this->assertSame(0, $result->exitCode, $result->stderr);
-        $this->assertSame("category-views: 0 rows synced\n", $result->stdout);
+        $this->assertStringStartsWith("category-views: 0 rows synced\n", $result->stdout);
+        $this->assertSame(self::SITEMAP_REFUSED, $result->stderr);
     }
 
     #[Test]
@@ -87,7 +89,7 @@ final class ScheduleConsoleTest extends ConsoleTestCase
 
         $result = $this->runScheduleTick();
 
-        $this->assertSame("category-views: 0 rows synced\n", $result->stdout);
+        $this->assertStringStartsWith("category-views: 0 rows synced\n", $result->stdout);
     }
 
     #[Test]
@@ -231,9 +233,10 @@ final class ScheduleConsoleTest extends ConsoleTestCase
         $result = $this->runScheduleTick();
 
         $this->assertSame(1, $result->exitCode);
-        $this->assertSame('', $result->stdout);
+        $this->assertStringNotContainsString('rows synced', $result->stdout);
         $this->assertStringStartsWith('schedule: category-views: SQLSTATE', $result->stderr);
-        $this->assertSingleCleanErrorLine($result);
+        $this->assertStringContainsString('schedule: sitemap: APP_URL', $result->stderr);
+        $this->assertStringNotContainsString('Stack trace', $result->stderr);
     }
 
     #[Test]
@@ -247,7 +250,7 @@ final class ScheduleConsoleTest extends ConsoleTestCase
 
         $this->assertSame(0, $second->exitCode, $second->stderr);
         $this->assertSame('', $second->stdout);
-        $this->assertSame(1, $this->countRows('scheduled_commands'));
+        $this->assertSame(2, $this->countRows('scheduled_commands'), 'one claim row per scheduled job');
     }
 
     #[Test]

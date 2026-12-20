@@ -6,7 +6,9 @@ namespace Tests\Ship\View;
 
 use App\Models\HomePage;
 use App\Ship\Paths;
+use App\Ship\View\JsonLd;
 use App\Ship\View\Page;
+use App\Ship\View\SeoMeta;
 use App\Ship\View\View;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
@@ -125,7 +127,7 @@ final class ViewTest extends ServiceTestCase
     #[Test]
     public function it_renders_the_home_template_inside_the_layout(): void
     {
-        $html = $this->getService(View::class)->render('home.tpl', new HomePage([]));
+        $html = $this->getService(View::class)->render('home.tpl', new HomePage([], SeoMeta::forErrorPage('x')));
 
         $this->assertStringContainsString('<header', $html);
         $this->assertStringContainsString('<main', $html);
@@ -161,6 +163,51 @@ final class ViewTest extends ServiceTestCase
     }
 
     #[Test]
+    public function it_prints_nothing_for_a_null_json_ld_schema(): void
+    {
+        $html = $this->fixtureView()->render('json-ld.tpl', new TitlePage('t'));
+
+        $this->assertSame('', trim($html));
+    }
+
+    #[Test]
+    public function it_prints_a_json_ld_script_with_the_encoded_data(): void
+    {
+        $schema = new FixtureJsonLd(['@type' => 'Article', 'url' => 'http://blogy.lc/a/b', 'name' => "caf\u{00e9}"]);
+
+        $html = trim($this->fixtureView()->render('json-ld.tpl', new TitlePage('t', $schema)));
+
+        $this->assertSame(
+            "<script type=\"application/ld+json\">{\"@type\":\"Article\",\"url\":\"http://blogy.lc/a/b\",\"name\":\"caf\u{00e9}\"}</script>",
+            $html,
+        );
+    }
+
+    #[Test]
+    public function it_keeps_a_hostile_headline_from_closing_the_json_ld_script(): void
+    {
+        $headline = '</script><script>alert(1)</script> & <b>';
+        $schema = new FixtureJsonLd(['headline' => $headline]);
+
+        $html = trim($this->fixtureView()->render('json-ld.tpl', new TitlePage('t', $schema)));
+
+        $this->assertStringNotContainsString('</script><script>', $html);
+        $this->assertStringNotContainsString('alert(1)</script>', $html);
+        $this->assertSame(1, substr_count($html, '</script>'));
+        // Matches one JSON-LD script tag: '<script type="application/ld+json">{}</script>' -> group 1 is '{}'
+        $this->assertSame(1, preg_match('#^<script type="application/ld\+json">(.*)</script>$#s', $html, $matches));
+        $this->assertSame(['headline' => $headline], json_decode($matches[1] ?? '', true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    #[Test]
+    public function it_requires_a_schema_for_json_ld(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->fixtureView()->render('json-ld-missing.tpl');
+    }
+
+    #[Test]
     public function it_requires_a_slug_for_article_url(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -183,7 +230,7 @@ final class ViewTest extends ServiceTestCase
         file_put_contents($css, 'a{}');
         touch($css, 1700000000);
 
-        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([]));
+        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([], SeoMeta::forErrorPage('x')));
 
         $this->assertStringContainsString('<link rel="stylesheet" href="/css/app.css?v=1700000000">', $html);
     }
@@ -194,10 +241,10 @@ final class ViewTest extends ServiceTestCase
         $css = $this->temporaryDirectory() . '/app.css';
         file_put_contents($css, 'a{}');
         touch($css, 1700000000);
-        $this->homeViewWithCss($css)->render('home.tpl', new HomePage([]));
+        $this->homeViewWithCss($css)->render('home.tpl', new HomePage([], SeoMeta::forErrorPage('x')));
 
         touch($css, 1800000000);
-        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([]));
+        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([], SeoMeta::forErrorPage('x')));
 
         $this->assertStringContainsString('app.css?v=1800000000"', $html);
     }
@@ -207,7 +254,7 @@ final class ViewTest extends ServiceTestCase
     {
         $css = $this->temporaryDirectory() . '/missing.css';
 
-        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([]));
+        $html = $this->homeViewWithCss($css)->render('home.tpl', new HomePage([], SeoMeta::forErrorPage('x')));
 
         $this->assertStringContainsString('<link rel="stylesheet" href="/css/app.css?v=0">', $html);
     }
@@ -224,6 +271,7 @@ final class ViewTest extends ServiceTestCase
             templatesFolder: $templates,
             compileFolder: $compile,
             uploadsFolder: 'public/uploads',
+            publicFolder: 'public',
             cssFile: $css,
         ));
 
@@ -271,7 +319,27 @@ final class ViewTest extends ServiceTestCase
 
 final class TitlePage implements Page
 {
-    public function __construct(public readonly string $title)
+    public SeoMeta $seo;
+
+    public function __construct(public readonly string $title, ?JsonLd $schema = null)
     {
+        $this->seo = $schema === null
+            ? SeoMeta::forErrorPage($title)
+            : SeoMeta::indexable(title: $title, description: '', canonicalUrl: 'http://blogy.lc/', schema: $schema);
+    }
+}
+
+final class FixtureJsonLd implements JsonLd
+{
+    /**
+     * @param array<string, mixed> $data
+     */
+    public function __construct(private readonly array $data)
+    {
+    }
+
+    public function getJsonLdData(): array
+    {
+        return $this->data;
     }
 }

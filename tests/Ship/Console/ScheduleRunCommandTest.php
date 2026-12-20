@@ -4,15 +4,32 @@ declare(strict_types=1);
 
 namespace Tests\Ship\Console;
 
+use App\Ship\Console\CommandResult;
+use App\Ship\Paths;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Ship\Database\DatabaseTestCase;
 
 final class ScheduleRunCommandTest extends DatabaseTestCase
 {
+    private ?string $publicDirectory = null;
+    private string|false $savedAppUrl = false;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->applyMigrations();
+        $this->savedAppUrl = getenv('APP_URL');
+        putenv('APP_URL=http://blogy.lc');
+    }
+
+    protected function tearDown(): void
+    {
+        putenv($this->savedAppUrl === false ? 'APP_URL' : "APP_URL=$this->savedAppUrl");
+        if ($this->publicDirectory !== null) {
+            array_map('unlink', glob("$this->publicDirectory/*") ?: []);
+            rmdir($this->publicDirectory);
+        }
+        parent::tearDown();
     }
 
     #[Test]
@@ -20,9 +37,12 @@ final class ScheduleRunCommandTest extends DatabaseTestCase
     {
         $this->seedUnsyncedLink();
 
-        $result = $this->runCommand('schedule:run');
+        $result = $this->runTick();
 
-        $this->assertSame(['category-views: 1 rows synced'], $result->outputLines);
+        $this->assertSame(
+            ['category-views: 1 rows synced', 'sitemap: 3 urls in 2 files, 0 stale files removed'],
+            $result->outputLines,
+        );
         $this->assertSame([], $result->errorLines);
         $this->assertSame(5, $this->linkViews());
     }
@@ -31,10 +51,10 @@ final class ScheduleRunCommandTest extends DatabaseTestCase
     public function it_prints_nothing_when_no_job_is_due(): void
     {
         $this->seedUnsyncedLink();
-        $this->runCommand('schedule:run');
+        $this->runTick();
         $this->pdo()->exec('UPDATE articles SET views = 9 WHERE id = 1');
 
-        $result = $this->runCommand('schedule:run');
+        $result = $this->runTick();
 
         $this->assertSame([], $result->outputLines);
         $this->assertSame([], $result->errorLines);
@@ -48,12 +68,32 @@ final class ScheduleRunCommandTest extends DatabaseTestCase
         $this->seedUnsyncedLink();
         $this->pdo()->exec('DROP TABLE article_category');
 
-        $result = $this->runCommand('schedule:run');
+        $result = $this->runTick();
 
-        $this->assertSame([], $result->outputLines);
+        $this->assertSame(['sitemap: 3 urls in 2 files, 0 stale files removed'], $result->outputLines);
         $this->assertCount(1, $result->errorLines);
         $this->assertStringStartsWith('schedule: category-views: SQLSTATE', $result->errorLines[0]);
         $this->assertSame(1, $result->exitCode());
+    }
+
+    private function runTick(): CommandResult
+    {
+        $this->publicDirectory ??= sys_get_temp_dir() . '/blogy_public_' . getmypid() . '_' . bin2hex(random_bytes(3));
+        is_dir($this->publicDirectory) || mkdir($this->publicDirectory, 0777, true);
+        $root = $this->getPaths();
+        $folder = ltrim($this->publicDirectory, '/');
+        $container = $this->container();
+        $container->bind(Paths::class, static fn(): Paths => new Paths(
+            root: '/',
+            migrationsFolder: ltrim($root->getMigrationsDirectory(), '/'),
+            templatesFolder: ltrim($root->getTemplatesDirectory(), '/'),
+            compileFolder: ltrim($root->getCompileDirectory(), '/'),
+            uploadsFolder: ltrim($root->getUploadsDirectory(), '/'),
+            publicFolder: $folder,
+            cssFile: ltrim($root->getRoot(), '/') . '/public/css/app.css',
+        ));
+
+        return $this->runCommand('schedule:run', [], $container);
     }
 
     private function seedUnsyncedLink(): void

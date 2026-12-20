@@ -31,6 +31,7 @@ final class ContainerFactory
         $templatesFolder = $relativePaths['templates'] ?? throw new LogicException('config/paths.php must define "templates"');
         $compileFolder = $relativePaths['compile'] ?? throw new LogicException('config/paths.php must define "compile"');
         $uploadsFolder = $relativePaths['uploads'] ?? throw new LogicException('config/paths.php must define "uploads"');
+        $publicFolder = $relativePaths['public'] ?? throw new LogicException('config/paths.php must define "public"');
         $cssFile = $relativePaths['css'] ?? throw new LogicException('config/paths.php must define "css"');
         $paths = new Paths(
             root: $this->root,
@@ -38,6 +39,7 @@ final class ContainerFactory
             templatesFolder: $templatesFolder,
             compileFolder: $compileFolder,
             uploadsFolder: $uploadsFolder,
+            publicFolder: $publicFolder,
             cssFile: $cssFile,
         );
         $commands = require $paths->resolvePath('config/commands.php');

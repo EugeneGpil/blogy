@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 SASS := node_modules/.bin/sass --style=compressed assets/scss/app.scss public/css/app.css
 
-.PHONY: up down ps logs css css-watch composer db-grant console seed seed-fresh validate lint test stan cs cs-fix shell mysql check
+.PHONY: up down ps logs css css-watch composer db-grant console seed seed-fresh sitemap validate lint test stan cs cs-fix shell mysql check
 
 up:
 	$(COMPOSE) up -d --build
@@ -45,6 +45,9 @@ db-grant:
 
 seed:
 	$(COMPOSE) exec php php bin/console.php db:seed
+
+sitemap:
+	$(COMPOSE) exec php php bin/console.php sitemap:generate
 
 seed-fresh:
 	$(COMPOSE) exec php php bin/console.php db:seed --fresh

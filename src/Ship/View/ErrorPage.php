@@ -10,6 +10,7 @@ final readonly class ErrorPage implements Page
         public int $status,
         public string $heading,
         public string $detail,
+        public SeoMeta $seo,
     ) {
     }
 }

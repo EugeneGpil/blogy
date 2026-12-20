@@ -13,6 +13,8 @@ use App\Pagination\CategoryUrlBuilder;
 use App\Pagination\Paginator;
 use App\Repository\ArticleRepository;
 use App\Repository\CategoryRepository;
+use App\Seo\SeoMetaBuilder;
+use App\Ship\View\SeoMeta;
 
 final class ShowCategoryAction
 {
@@ -23,6 +25,7 @@ final class ShowCategoryAction
         private readonly ArticleRepository $articleRepository,
         private readonly Paginator $paginator,
         private readonly CategoryUrlBuilder $urlBuilder,
+        private readonly SeoMetaBuilder $seoBuilder,
     ) {
     }
 
@@ -63,6 +66,16 @@ final class ShowCategoryAction
             $articles,
             $pagination,
             $this->urlBuilder->buildPageUrlPrefix($category->slug, $query->sort, $query->direction),
+            $this->buildSeo($category, $pagination, $query),
         );
+    }
+
+    private function buildSeo(Category $category, Pagination $pagination, CategoryQuery $query): SeoMeta
+    {
+        if ($query->isDefaultOrder()) {
+            return $this->seoBuilder->buildDefaultOrderCategory($category, $pagination);
+        }
+
+        return $this->seoBuilder->buildSortedCategory($category, $pagination);
     }
 }

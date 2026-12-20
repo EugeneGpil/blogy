@@ -8,6 +8,7 @@ use App\Models\HomePage;
 use App\Ship\Paths;
 use App\Ship\View\Page;
 use App\Ship\View\View;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Smarty\Exception;
@@ -135,6 +136,44 @@ final class ViewTest extends ServiceTestCase
         $this->assertStringContainsString('Copyright', $html);
         $this->assertStringContainsString(date('Y'), $html);
         $this->assertStringNotContainsString('style=', $html);
+    }
+
+    #[Test]
+    public function it_renders_the_home_url_function(): void
+    {
+        $this->assertStringContainsString('href="/"', $this->fixtureView()->render('home-url.tpl'));
+    }
+
+    #[Test]
+    public function it_renders_the_article_url_function(): void
+    {
+        $html = $this->fixtureView()->render('article-url.tpl', new TitlePage('7'));
+
+        $this->assertStringContainsString('href="/article?id=7"', $html);
+    }
+
+    #[Test]
+    public function it_renders_the_category_url_function_percent_encoded(): void
+    {
+        $html = $this->fixtureView()->render('category-url.tpl', new TitlePage('a&b'));
+
+        $this->assertStringContainsString('href="/category/a%26b"', $html);
+    }
+
+    #[Test]
+    public function it_throws_when_article_url_has_no_id(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->fixtureView()->render('article-url-missing.tpl');
+    }
+
+    #[Test]
+    public function it_throws_when_category_url_has_no_slug(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->fixtureView()->render('category-url-missing.tpl');
     }
 
     #[Test]

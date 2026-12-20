@@ -4,7 +4,7 @@
 {/if}
 <article class="{$itemClass}">
     {assign var="cover" value=$article->images->pickCover()}
-    <a class="article-card__image-link" href="/article?id={$article->id}">
+    <a class="article-card__image-link" href="{article_url id=$article->id}">
         <picture>
             {if $article->images->desktopModern}
                 <source srcset="{$article->images->desktopModern->path}" type="image/webp" media="(min-width: 992px)">
@@ -27,9 +27,9 @@
         </picture>
     </a>
     <div class="article-card__body">
-        <h3 class="article-card__title"><a class="article-card__title-link" href="/article?id={$article->id}">{$article->title}</a></h3>
+        <h3 class="article-card__title"><a class="article-card__title-link" href="{article_url id=$article->id}">{$article->title}</a></h3>
         <time class="article-card__date" datetime="{$article->publishedAt->format('Y-m-d')}">{$article->publishedAt->format('F j, Y')}</time>
         <p class="article-card__description">{$article->announce}</p>
-        <a class="article-card__more" href="/article?id={$article->id}">Continue Reading</a>
+        <a class="article-card__more" href="{article_url id=$article->id}">Continue Reading</a>
     </div>
 </article>

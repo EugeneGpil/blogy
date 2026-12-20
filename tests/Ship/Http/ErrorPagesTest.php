@@ -36,6 +36,8 @@ final class ErrorPagesTest extends ServiceTestCase
         $this->assertStringContainsString('404', $response->body);
         $this->assertStringContainsString('<header', $response->body);
         $this->assertStringContainsString('<footer', $response->body);
+        $this->assertStringContainsString('href="/"', $response->body);
+        $this->assertStringContainsString('Back to the home page', $response->body);
     }
 
     #[Test]

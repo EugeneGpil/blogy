@@ -114,6 +114,27 @@ final class CategoryControllerTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function it_links_every_card_to_its_article_with_the_id_in_the_query(): void
+    {
+        $category = $this->seedCategory(3);
+
+        $body = $this->get($category)->body;
+
+        // Matches each card link, e.g. href="/article?id=42" -> captures 42.
+        preg_match_all('/href="\/article\?id=(\d+)"/', $body, $matches);
+        $this->assertCount(9, $matches[1], 'image, title and more link per card');
+        $this->assertCount(3, array_unique($matches[1]));
+    }
+
+    #[Test]
+    public function it_links_the_logo_to_the_home_page(): void
+    {
+        $category = $this->seedCategory(1);
+
+        $this->assertStringContainsString('class="header__logo" href="/"', $this->get($category)->body);
+    }
+
+    #[Test]
     public function it_renders_no_pagination_for_a_single_page(): void
     {
         $category = $this->seedCategory(12);

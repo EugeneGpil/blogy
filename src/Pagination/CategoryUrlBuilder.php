@@ -7,9 +7,14 @@ namespace App\Pagination;
 use App\Enum\ArticleSort;
 use App\Enum\SortDirection;
 use App\Models\SortLink;
+use App\Ship\Http\UrlGenerator;
 
 final class CategoryUrlBuilder
 {
+    public function __construct(private readonly UrlGenerator $urls)
+    {
+    }
+
     /**
      * @param string $categorySlug
      * @param ArticleSort $sort
@@ -35,8 +40,6 @@ final class CategoryUrlBuilder
 
     private function buildBaseUrl(string $categorySlug, ArticleSort $sort, SortDirection $direction): string
     {
-        $encodedSlug = rawurlencode($categorySlug);
-
-        return "/category/$encodedSlug?sort={$sort->value}&order={$direction->value}";
+        return $this->urls->buildCategoryUrl($categorySlug) . "?sort={$sort->value}&order={$direction->value}";
     }
 }

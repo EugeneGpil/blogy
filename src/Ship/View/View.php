@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Ship\View;
 
+use App\Ship\Http\UrlGenerator;
 use App\Ship\Paths;
+use InvalidArgumentException;
 use RuntimeException;
 use Smarty\Smarty;
 
@@ -14,7 +16,7 @@ final class View
 
     private readonly Smarty $smarty;
 
-    public function __construct(Paths $paths)
+    public function __construct(Paths $paths, UrlGenerator $urls)
     {
         $compileDirectory = $paths->getCompileDirectory();
         if (!is_dir($compileDirectory) && !mkdir($compileDirectory, 0775, true) && !is_dir($compileDirectory)) {
@@ -27,6 +29,7 @@ final class View
         $this->smarty->setEscapeHtml(true);
         $this->smarty->setCaching(Smarty::CACHING_OFF);
         $this->smarty->assign('cssModifiedAt', $this->readCssModifiedAt($paths));
+        $this->registerUrlFunctions($urls);
     }
 
     public function render(string $templateFile, ?Page $page = null): string
@@ -37,6 +40,40 @@ final class View
         }
 
         return $smartyTemplate->fetch();
+    }
+
+    private function registerUrlFunctions(UrlGenerator $urls): void
+    {
+        $this->smarty->registerPlugin(
+            Smarty::PLUGIN_FUNCTION,
+            'home_url',
+            static fn(): string => $urls->buildHomeUrl(),
+        );
+        $this->smarty->registerPlugin(
+            Smarty::PLUGIN_FUNCTION,
+            'article_url',
+            static fn(array $params): string => $urls->buildArticleUrl((int)self::requireParam($params, 'article_url', 'id')),
+        );
+        $this->smarty->registerPlugin(
+            Smarty::PLUGIN_FUNCTION,
+            'category_url',
+            static fn(array $params): string => $urls->buildCategoryUrl((string)self::requireParam($params, 'category_url', 'slug')),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @param string $function
+     * @param string $name
+     * @return mixed
+     */
+    private static function requireParam(array $params, string $function, string $name): mixed
+    {
+        if (!array_key_exists($name, $params)) {
+            throw new InvalidArgumentException("$function requires the $name parameter");
+        }
+
+        return $params[$name];
     }
 
     private function readCssModifiedAt(Paths $paths): int

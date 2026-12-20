@@ -9,7 +9,7 @@
 <body>
 <header class="header">
     <div class="header__inner container">
-        <a class="header__logo" href="/">Blogy.</a>
+        <a class="header__logo" href="{home_url}">Blogy.</a>
     </div>
 </header>
 <main class="container">

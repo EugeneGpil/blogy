@@ -24,6 +24,8 @@ All pages are GET. A route is an exact path or a prefix ending in `/{slug}` in `
 | Category | `/category/{slug}` | path `slug` (required, lower case a-z0-9 and single hyphens, <= 100 chars), query `sort` (`date`\|`views`, default `date`), `order` (`asc`\|`desc`, default `desc`, anything else -> `desc`), `page` (int >= 1, default 1) |
 | Article | `/article` | `id` (int > 0, required) |
 
+Page URLs are built only by `App\Ship\Http\UrlGenerator`; templates reach it through the `home_url`, `article_url` and `category_url` functions registered in `View`, never a hardcoded href.
+
 Unknown path -> 404. Bad or missing `id` (article), a slug failing the Router pattern or a missing record -> 404; `/category` and `/category/` -> 404. `sort` outside the whitelist -> default.
 `page` < 1 or not a number -> 1; past the last page -> the last page. Methods other than GET and HEAD -> 405 (HEAD is served like GET).
 404 and 500 use the same layout; 500 shows no stack trace unless `APP_DEBUG=1`.

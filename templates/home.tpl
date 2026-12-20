@@ -4,7 +4,7 @@
         <section class="category-section">
             <header class="category-section__head">
                 <h2 class="category-section__title">{$section->category->name|upper}</h2>
-                <a class="category-section__all-link" href="/category/{$section->category->slug}">View All</a>
+                <a class="category-section__all-link" href="{category_url slug=$section->category->slug}">View All</a>
             </header>
             <div class="article-grid">
                 {foreach $section->articles as $article}

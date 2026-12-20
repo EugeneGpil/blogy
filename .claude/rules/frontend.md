@@ -5,6 +5,7 @@
 - One `View` wrapper sets up Smarty once with `escape_html = true`; `nofilter` / `|escape:'none'` is a finding.
 - Templates have no inline `style=` and no logic beyond presentation. One card partial everywhere.
 - Links carry parameters in the query string or, for a category, the slug in the path (`/category/travel?sort=views&order=asc`). Keep `sort` and `order` in pagination links.
+- Links are never typed by hand: use the `{home_url}`, `{article_url id=...}` and `{category_url slug=...}` template functions (`App\Ship\Http\UrlGenerator`).
 - Images: `width`/`height` attributes (no layout shift), `loading="lazy"` on cards, `aspect-ratio: 16/10`.
 - Semantic HTML5. Font: Work Sans with a system fallback.
 

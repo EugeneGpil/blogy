@@ -17,6 +17,17 @@
         text-transform: uppercase;
     }
 
+    &__title-link {
+        color: inherit;
+        text-decoration: none;
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+            text-underline-offset: var(--underline-offset);
+        }
+    }
+
     &__all-link {
         font-size: var(--text-xsmall);
         color: var(--color-title);

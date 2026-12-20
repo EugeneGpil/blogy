@@ -3,7 +3,7 @@
     {foreach $page->sections as $section}
         <section class="category-section">
             <header class="category-section__head">
-                <h2 class="category-section__title">{$section->category->name|upper}</h2>
+                <h2 class="category-section__title"><a class="category-section__title-link" href="{category_url slug=$section->category->slug}">{$section->category->name|upper}</a></h2>
                 <a class="category-section__all-link" href="{category_url slug=$section->category->slug}">View All</a>
             </header>
             <div class="article-grid">

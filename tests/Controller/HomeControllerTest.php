@@ -61,6 +61,21 @@ final class HomeControllerTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function it_links_the_category_title_to_its_category_page(): void
+    {
+        $category = $this->insertCategory('Web Dev', 'web-dev');
+        $this->linkArticle($this->insertArticle(), $category, '2024-01-01 00:00:00');
+
+        $body = $this->get()->body;
+
+        // Matches the title link: <h2><a class="category-section__title-link" href="/category/web-dev">WEB DEV</a></h2> -> match
+        $this->assertMatchesRegularExpression(
+            '~<h2[^>]*>\s*<a class="category-section__title-link" href="/category/web-dev">\s*WEB DEV\s*</a>\s*</h2>~',
+            $body,
+        );
+    }
+
+    #[Test]
     public function it_links_the_card_to_its_article(): void
     {
         [$id] = $this->seedOne('Hello');

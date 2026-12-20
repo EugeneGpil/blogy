@@ -52,7 +52,7 @@ final class View
         $this->smarty->registerPlugin(
             Smarty::PLUGIN_FUNCTION,
             'article_url',
-            static fn(array $params): string => $urls->buildArticleUrl((int)self::requireParam($params, 'article_url', 'id')),
+            static fn(array $params): string => $urls->buildArticleUrl((string)self::requireParam($params, 'article_url', 'slug')),
         );
         $this->smarty->registerPlugin(
             Smarty::PLUGIN_FUNCTION,

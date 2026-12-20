@@ -96,6 +96,18 @@ final class SeedRepositoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function it_stores_the_planned_slug_of_every_article(): void
+    {
+        $plan = $this->plan(categories: 3, articles: 12);
+
+        $this->repository()->insertPlan($plan);
+
+        foreach ($plan->articles as $index => $article) {
+            $this->assertSame($article->slug, $this->readArticleSlug($index + 1));
+        }
+    }
+
+    #[Test]
     public function it_links_each_article_to_its_categories_with_the_same_date_and_views_on_every_link(): void
     {
         $plan = $this->plan(categories: 5, articles: 30);

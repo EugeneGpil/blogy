@@ -104,6 +104,7 @@ final class ArticleFactoryTest extends ServiceTestCase
     {
         return $override + [
             'id' => 7,
+            'slug' => 'title',
             'title' => 'Title',
             'announce' => 'Announce',
             'published_at' => '2024-01-01 00:00:00',

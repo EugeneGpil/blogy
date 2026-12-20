@@ -16,17 +16,17 @@
 
 ## Routes
 
-All pages are GET. A route is an exact path or a prefix ending in `/{slug}` in `config/routes.php`; the Router validates the one segment and hands it to the controller through `Request::getSlug()`. Other parameters are in the query string (`/article?id=3`).
+All pages are GET. A route is an exact path or a prefix ending in `/{slug}` in `config/routes.php`; the Router validates the one segment and hands it to the controller through `Request::getSlug()`. Other parameters are in the query string (`/category/travel?page=2`).
 
 | Page | URL | Parameters |
 |---|---|---|
 | Home | `/` | none |
 | Category | `/category/{slug}` | path `slug` (required, lower case a-z0-9 and single hyphens, <= 100 chars), query `sort` (`date`\|`views`, default `date`), `order` (`asc`\|`desc`, default `desc`, anything else -> `desc`), `page` (int >= 1, default 1) |
-| Article | `/article` | `id` (int > 0, required) |
+| Article | `/article/{slug}` | path `slug` (required, same rule as the category slug) |
 
 Page URLs are built only by `App\Ship\Http\UrlGenerator`; templates reach it through the `home_url`, `article_url` and `category_url` functions registered in `View`, never a hardcoded href.
 
-Unknown path -> 404. Bad or missing `id` (article), a slug failing the Router pattern or a missing record -> 404; `/category` and `/category/` -> 404. `sort` outside the whitelist -> default.
+Unknown path -> 404. A slug failing the Router pattern or a missing record -> 404; `/category`, `/category/`, `/article`, `/article/` and `/article?id=3` -> 404. A HEAD request does not count a view. `sort` outside the whitelist -> default.
 `page` < 1 or not a number -> 1; past the last page -> the last page. Methods other than GET and HEAD -> 405 (HEAD is served like GET).
 404 and 500 use the same layout; 500 shows no stack trace unless `APP_DEBUG=1`.
 
@@ -44,7 +44,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 - **Command** (`src/Command`) - the console twin of a controller: implements `App\Ship\Console\Command`, one public
   method `run(Input): CommandResult`, calls exactly one Action (plus plain line-formatting helpers), never echoes or
   exits; `bin/console.php` prints the result and exits. The runner checks the argument count against the registered placeholders before it builds the command, and answers with a usage line.
-- **Action** - one use case (`ShowHomeAction`, `ShowCategoryAction`, `ShowArticleAction`), one public method
+- **Action** - one use case (`ShowHomeAction`, `ShowCategoryAction`, `ShowArticleAction`, which takes an `ArticleQuery` whose `countsView` is false for a HEAD request and builds the page through `ArticlePageTask`), one public method
   `run()`. It calls repositories (directly, or through a Task) and assembles the page data object. It never
   touches PDO.
 - **Task** - optional. Add one only when a step has logic of its own or two Actions need it (`FindSimilarArticlesTask`
@@ -77,7 +77,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   | Category | 3 |
   | Article | 4 |
 
-- Every `WHERE`, `JOIN` and `ORDER BY` is served by an index in `database/migrations/`.
+- Every `WHERE`, `JOIN` and `ORDER BY` is served by an index in `database/migrations/`; an article is found by `uq_articles_slug`.
 - `articles.views` has no index and changes only through `UPDATE articles SET views = views + 1 WHERE id = ?`.
   `article_category.views` is a derived copy written by the `category-views:sync` command (every 10 minutes, up
   to 10 minutes stale) in id-range batches and, for the initial value, by the seeder. The category page sorts by views through

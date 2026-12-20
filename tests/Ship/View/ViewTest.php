@@ -147,9 +147,9 @@ final class ViewTest extends ServiceTestCase
     #[Test]
     public function it_renders_the_article_url_function(): void
     {
-        $html = $this->fixtureView()->render('article-url.tpl', new TitlePage('7'));
+        $html = $this->fixtureView()->render('article-url.tpl', new TitlePage('seven'));
 
-        $this->assertStringContainsString('href="/article?id=7"', $html);
+        $this->assertStringContainsString('href="/article/seven"', $html);
     }
 
     #[Test]
@@ -161,7 +161,7 @@ final class ViewTest extends ServiceTestCase
     }
 
     #[Test]
-    public function it_throws_when_article_url_has_no_id(): void
+    public function it_requires_a_slug_for_article_url(): void
     {
         $this->expectException(InvalidArgumentException::class);
 

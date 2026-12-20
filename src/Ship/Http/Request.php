@@ -10,6 +10,7 @@ final readonly class Request
      * @param array<array-key, mixed> $query
      * @param string $method
      * @param string $uri
+     * @param ?string $slug
      */
     public function __construct(
         private array $query,
@@ -34,6 +35,11 @@ final readonly class Request
     public function getMethod(): string
     {
         return $this->method;
+    }
+
+    public function isHead(): bool
+    {
+        return $this->method === 'HEAD';
     }
 
     public function getPath(): string

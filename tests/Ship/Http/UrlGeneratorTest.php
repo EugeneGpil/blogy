@@ -19,39 +19,30 @@ final class UrlGeneratorTest extends TestCase
     }
 
     /**
-     * @return array<string, array{int, string}>
+     * @return array<string, array{string, string}>
      */
-    public static function articleIds(): array
+    public static function articleSlugs(): array
     {
         return [
-            'five' => [5, '/article?id=5'],
-            'one' => [1, '/article?id=1'],
-            'largest int' => [PHP_INT_MAX, '/article?id=' . PHP_INT_MAX],
+            'plain' => ['golden-river', '/article/golden-river'],
+            'encoded' => ['a&b', '/article/a%26b'],
+            'reserved characters are percent-encoded' => ['a b/c', '/article/a%20b%2Fc'],
         ];
     }
 
     #[Test]
-    #[DataProvider('articleIds')]
-    public function it_builds_an_article_url_with_the_id_in_the_query(int $id, string $expected): void
+    #[DataProvider('articleSlugs')]
+    public function it_builds_an_article_url_with_the_slug_in_the_path(string $slug, string $expected): void
     {
-        $this->assertSame($expected, (new UrlGenerator())->buildArticleUrl($id));
+        $this->assertSame($expected, (new UrlGenerator())->buildArticleUrl($slug));
     }
 
     #[Test]
-    #[DataProvider('invalidArticleIds')]
-    public function it_rejects_an_article_id_below_one(int $id): void
+    public function it_rejects_an_empty_article_slug(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new UrlGenerator())->buildArticleUrl($id);
-    }
-
-    /**
-     * @return array<string, array{int}>
-     */
-    public static function invalidArticleIds(): array
-    {
-        return ['zero' => [0], 'negative' => [-3]];
+        (new UrlGenerator())->buildArticleUrl('');
     }
 
     /**

@@ -67,7 +67,7 @@ final class HomeControllerTest extends DatabaseTestCase
 
         $body = $this->get()->body;
 
-        $this->assertStringContainsString("href=\"/article?id=$id\"", $body);
+        $this->assertStringContainsString("href=\"/article/article-$id\"", $body);
         $this->assertStringContainsString('Continue Reading', $body);
         $this->assertStringContainsString('Hello', $body);
         $this->assertStringContainsString('Announce', $body);
@@ -341,7 +341,7 @@ final class HomeControllerTest extends DatabaseTestCase
 
     private function assertPlaceholderCard(string $body, int $articleId, string $title): void
     {
-        $this->assertStringContainsString("<a class=\"article-card__image-link\" href=\"/article?id=$articleId\"", $body);
+        $this->assertStringContainsString("<a class=\"article-card__image-link\" href=\"/article/article-$articleId\"", $body);
         // Matches the placeholder image with its size: <img src="/images/placeholder.svg" width="1200" height="750"> -> match
         $this->assertMatchesRegularExpression(
             '/<img[^>]*src="\/images\/placeholder\.svg"[^>]*width="1200"[^>]*height="750"/',

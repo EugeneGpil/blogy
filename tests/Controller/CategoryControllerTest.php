@@ -120,8 +120,8 @@ final class CategoryControllerTest extends DatabaseTestCase
 
         $body = $this->get($category)->body;
 
-        // Matches each card link, e.g. href="/article?id=42" -> captures 42.
-        preg_match_all('/href="\/article\?id=(\d+)"/', $body, $matches);
+        // Matches each card link, e.g. href="/article/article-42" -> captures 42.
+        preg_match_all('/href="\/article\/article-(\d+)"/', $body, $matches);
         $this->assertCount(9, $matches[1], 'image, title and more link per card');
         $this->assertCount(3, array_unique($matches[1]));
     }
@@ -450,7 +450,7 @@ final class CategoryControllerTest extends DatabaseTestCase
         $article = $this->insertArticle('Linked');
         $this->linkArticle($article, $category, '2024-01-01 00:00:00');
 
-        $this->assertStringContainsString("href=\"/article?id=$article\"", $this->get('php')->body);
+        $this->assertStringContainsString("href=\"/article/article-$article\"", $this->get('php')->body);
     }
 
     #[Test]

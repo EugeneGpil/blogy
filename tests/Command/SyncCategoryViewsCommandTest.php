@@ -271,8 +271,8 @@ final class SyncCategoryViewsCommandTest extends DatabaseTestCase
     private function insertArticleWithId(int $id, int $views): void
     {
         $this->pdo()
-            ->prepare('INSERT INTO articles (id, title, announce, content, views) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$id, "Article $id", 'Announce', 'Content', $views]);
+            ->prepare('INSERT INTO articles (id, title, slug, announce, content, views) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$id, "Article $id", "article-$id", 'Announce', 'Content', $views]);
     }
 
     private function link(int $articleId, int $categoryId, int $views): void

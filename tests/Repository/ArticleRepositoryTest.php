@@ -74,7 +74,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 400, 250);
         $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 401, 251);
 
-        $detail = $this->repository->findById($id);
+        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
 
         $this->assertNotNull($detail);
         $this->assertSame($id, $detail->id);
@@ -92,7 +92,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     #[Test]
     public function it_finds_nothing_for_a_missing_article(): void
     {
-        $this->assertNull($this->repository->findById(9999));
+        $this->assertNull($this->repository->findBySlug('missing'));
     }
 
     #[Test]
@@ -100,7 +100,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertArticle();
 
-        $detail = $this->repository->findById($id);
+        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
 
         $this->assertNotNull($detail);
         $this->assertNull($detail->publishedAt);
@@ -115,7 +115,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($id, $first, '2024-03-04 05:06:07');
         $this->linkArticle($id, $second, '2024-03-04 05:06:07');
 
-        $detail = $this->repository->findById($id);
+        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
 
         $this->assertNotNull($detail);
         $this->assertEquals(new DateTimeImmutable('2024-03-04 05:06:07'), $detail->publishedAt);
@@ -126,7 +126,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertArticle();
 
-        $detail = $this->repository->findById($id);
+        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
 
         $this->assertNotNull($detail);
         $this->assertNull($detail->images->desktopModern);
@@ -141,7 +141,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $id = $this->insertArticle();
         $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 400, 250);
 
-        $detail = $this->repository->findById($id);
+        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
 
         $this->assertNotNull($detail);
         $this->assertEquals(new ImageFile('/uploads/m.webp', 400, 250), $detail->images->mobileModern);
@@ -158,7 +158,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->insertArticleImage($other, 'desktop.modern', '/uploads/other.webp', 1, 1);
         $this->runQuery("INSERT INTO images (model_type, model_id, variant, path, width, height) VALUES ('category', ?, 'desktop.modern', '/uploads/c.webp', 1, 1)", [$id]);
 
-        $detail = $this->repository->findById($id);
+        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
 
         $this->assertNotNull($detail);
         $this->assertNull($detail->images->desktopModern);
@@ -170,7 +170,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $content = str_repeat('0123456789', 8000);
         $id = $this->insertArticleWith('Long', 'a', $content, 0);
 
-        $detail = $this->repository->findById($id);
+        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
 
         $this->assertNotNull($detail);
         $this->assertSame(80000, strlen($detail->content));
@@ -182,7 +182,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertArticleWith('A', 'a', 'c', 7);
 
-        $detail = $this->repository->findById($id);
+        $detail = $this->repository->findBySlug($this->readArticleSlug($id));
 
         $this->assertNotNull($detail);
         $this->assertSame(7, $detail->views);
@@ -354,6 +354,65 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $cards = $this->repository->findSimilar($source, 10);
 
         $this->assertSame([$two, $oneNewHigh, $oneNewLow, $oneOld], $this->ids($cards));
+    }
+
+    #[Test]
+    public function it_ranks_similar_articles_of_a_many_category_source_with_ties_and_a_limit(): void
+    {
+        $categories = [];
+        for ($i = 1; $i <= 5; $i++) {
+            $categories[$i] = $this->insertCategory("C$i");
+        }
+        $source = $this->insertArticle('source');
+        foreach ($categories as $category) {
+            $this->linkArticle($source, $category, '2024-01-01 00:00:00');
+        }
+        $three = $this->insertArticle('three');
+        $twoOld = $this->insertArticle('two-old');
+        $twoNew = $this->insertArticle('two-new');
+        $five = $this->insertArticle('five');
+        foreach ([1, 2, 3] as $i) {
+            $this->linkArticle($three, $categories[$i], '2020-01-01 00:00:00');
+        }
+        foreach ([1, 2] as $i) {
+            $this->linkArticle($twoOld, $categories[$i], '2021-01-01 00:00:00');
+            $this->linkArticle($twoNew, $categories[$i], '2023-01-01 00:00:00');
+        }
+        foreach ($categories as $category) {
+            $this->linkArticle($five, $category, '2019-01-01 00:00:00');
+        }
+
+        $this->assertSame([$five, $three, $twoNew], $this->ids($this->repository->findSimilar($source, 3)));
+        $this->assertSame([$five, $three, $twoNew, $twoOld], $this->ids($this->repository->findSimilar($source, 10)));
+    }
+
+    #[Test]
+    public function it_finds_similar_articles_through_the_one_category_that_overlaps(): void
+    {
+        $shared = $this->insertCategory('Shared');
+        $lonely = $this->insertCategory('Lonely');
+        $source = $this->insertArticle('source');
+        $other = $this->insertArticle('other');
+        $this->linkArticle($source, $shared, '2024-01-01 00:00:00');
+        $this->linkArticle($source, $lonely, '2024-01-01 00:00:00');
+        $this->linkArticle($other, $shared, '2024-01-02 00:00:00');
+
+        $this->assertSame([$other], $this->ids($this->repository->findSimilar($source, 3)));
+    }
+
+    #[Test]
+    public function it_carries_the_article_slug_on_page_and_latest_cards(): void
+    {
+        $category = $this->insertCategory('PHP');
+        $id = $this->insertArticle('slugged');
+        $this->linkArticle($id, $category, '2024-01-01 00:00:00');
+        $slug = $this->readArticleSlug($id);
+
+        $page = $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 10, 0);
+        $latest = $this->findLatestPerCategory(3);
+
+        $this->assertSame($slug, $page[0]->slug);
+        $this->assertSame($slug, $latest[0]->articles[0]->slug);
     }
 
     #[Test]
@@ -557,7 +616,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $categories = $this->container()->get(CategoryRepository::class)->findWithArticles(self::CATEGORY_LIMIT);
         $calls = [
             fn() => $this->repository->incrementViews($id),
-            fn() => $this->repository->findById($id),
+            fn() => $this->repository->findBySlug($this->readArticleSlug($id)),
             fn() => $this->repository->countByCategory($category),
             fn() => $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 9, 0),
             fn() => $this->repository->findPageByCategory($category, ArticleSort::Views, SortDirection::Desc, 9, 0),
@@ -680,9 +739,9 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $source = $this->insertArticle('source');
         $this->linkArticle($source, $category, '2030-01-01 00:00:00');
         $this->runQuery(
-            "INSERT INTO articles (title, announce, content)
+            "INSERT INTO articles (title, slug, announce, content)
             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)
-            SELECT CONCAT('bulk-', i), 'a', 'c' FROM n",
+            SELECT CONCAT('bulk-', i), CONCAT('bulk-', i), 'a', 'c' FROM n",
         );
         $this->runQuery(
             "INSERT INTO article_category (article_id, category_id, published_at, views)
@@ -708,9 +767,9 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($source, $big, '2030-01-01 00:00:00');
         $this->linkArticle($source, $small, '2030-01-01 00:00:00');
         $this->runQuery(
-            "INSERT INTO articles (title, announce, content)
+            "INSERT INTO articles (title, slug, announce, content)
             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)
-            SELECT CONCAT('bulk-', i), 'a', 'c' FROM n",
+            SELECT CONCAT('bulk-', i), CONCAT('bulk-', i), 'a', 'c' FROM n",
         );
         $this->runQuery(
             "INSERT INTO article_category (article_id, category_id, published_at, views)

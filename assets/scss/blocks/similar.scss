@@ -1,0 +1,9 @@
+.similar {
+    margin-bottom: var(--gap-large);
+
+    &__title {
+        margin: 0 0 var(--gap-medium);
+        font-size: var(--text-large);
+        color: var(--color-title);
+    }
+}

@@ -42,16 +42,16 @@ final class ArticleRepository
         return $this->database->execute('UPDATE articles SET views = views + 1 WHERE id = ?', [$id]);
     }
 
-    public function findById(int $id): ?ArticleDetail
+    public function findBySlug(string $slug): ?ArticleDetail
     {
         $row = $this->database->fetchOne(
-            'SELECT a.id, a.title, a.announce, a.content, a.views,
+            'SELECT a.id, a.slug, a.title, a.announce, a.content, a.views,
                 (SELECT MAX(published_at) FROM article_category WHERE article_id = a.id) AS published_at,
                 ' . self::IMAGE_COLUMNS . '
             FROM articles a
             ' . self::IMAGE_JOINS . '
-            WHERE a.id = ?',
-            [$id],
+            WHERE a.slug = ?',
+            [$slug],
         );
         if ($row === null) {
             return null;
@@ -83,7 +83,7 @@ final class ArticleRepository
         }
 
         $rows = $this->database->fetchAll(
-            'SELECT a.id, a.title, a.announce, ac.published_at,
+            'SELECT a.id, a.slug, a.title, a.announce, ac.published_at,
                 ' . self::IMAGE_COLUMNS . '
             FROM (
                 SELECT ac.article_id
@@ -110,7 +110,7 @@ final class ArticleRepository
     public function findSimilar(int $articleId, int $limit): array
     {
         $rows = $this->database->fetchAll(
-            'SELECT a.id, a.title, a.announce, s.published_at,
+            'SELECT a.id, a.slug, a.title, a.announce, s.published_at,
                 ' . self::IMAGE_COLUMNS . '
             FROM (
                 SELECT ac.article_id, COUNT(*) AS shared, MAX(ac.published_at) AS published_at
@@ -159,7 +159,7 @@ final class ArticleRepository
         }
 
         $rows = $this->database->fetchAll(
-            'SELECT r.category_id, a.id, a.title, a.announce, r.published_at,
+            'SELECT r.category_id, a.id, a.slug, a.title, a.announce, r.published_at,
                 ' . self::IMAGE_COLUMNS . '
             FROM (
                 ' . implode(' UNION ALL ', array_fill(0, count($categories), $branch)) . '

@@ -161,6 +161,25 @@ final class RequestTest extends TestCase
         $this->assertSame('HEAD', (new Request([], 'HEAD', '/'))->getMethod());
     }
 
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function methodsAndHeadness(): array
+    {
+        return [
+            'head' => ['HEAD', true],
+            'get' => ['GET', false],
+            'post' => ['POST', false],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('methodsAndHeadness')]
+    public function it_tells_a_head_request_from_the_others(string $method, bool $expected): void
+    {
+        $this->assertSame($expected, (new Request([], $method, '/'))->isHead());
+    }
+
     #[Test]
     public function it_has_no_slug_until_one_is_set(): void
     {

@@ -40,7 +40,7 @@ final class SeedRepository
         $this->database->transaction(static function (Database $database) use ($plan): void {
             $insertCategory = $database->prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)');
             $insertArticle = $database->prepare(
-                'INSERT INTO articles (title, announce, content, views, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+                'INSERT INTO articles (title, slug, announce, content, views, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
             );
             $insertLink = $database->prepare(
                 'INSERT INTO article_category (article_id, category_id, published_at, views) VALUES (?, ?, ?, ?)',
@@ -59,6 +59,7 @@ final class SeedRepository
                 $publishedAt = $article->publishedAt->format(self::DATETIME_FORMAT);
                 $insertArticle->execute([
                     $article->title,
+                    $article->slug,
                     $article->announce,
                     $article->content,
                     $article->views,

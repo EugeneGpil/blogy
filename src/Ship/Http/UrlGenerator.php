@@ -13,13 +13,13 @@ final class UrlGenerator
         return '/';
     }
 
-    public function buildArticleUrl(int $id): string
+    public function buildArticleUrl(string $slug): string
     {
-        if ($id < 1) {
-            throw new InvalidArgumentException("article id must be positive, got $id");
+        if ($slug === '') {
+            throw new InvalidArgumentException('article slug must not be empty');
         }
 
-        return "/article?id=$id";
+        return '/article/' . rawurlencode($slug);
     }
 
     public function buildCategoryUrl(string $slug): string

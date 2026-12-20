@@ -28,6 +28,7 @@ abstract class DatabaseTestCase extends ServiceTestCase
     private ?PDO $serverPdo = null;
     private ?PDO $pdo = null;
     private string $databaseName = '';
+    private int $articleSlugCounter = 0;
     /** @var list<string> */
     private array $temporaryDirectories = [];
 
@@ -310,18 +311,33 @@ abstract class DatabaseTestCase extends ServiceTestCase
     protected function insertArticle(string $title = 'Title'): int
     {
         $statement = $this->pdo()->prepare(
-            'INSERT INTO articles (title, announce, content) VALUES (?, ?, ?)',
+            'INSERT INTO articles (title, slug, announce, content) VALUES (?, ?, ?, ?)',
         );
-        $statement->execute([$title, 'Announce', 'Content']);
+        $statement->execute([$title, $this->nextArticleSlug(), 'Announce', 'Content']);
 
         return (int)$this->pdo()->lastInsertId();
     }
 
     protected function insertArticleWith(string $title, string $announce, string $content, int $views): int
     {
-        $this->runQuery('INSERT INTO articles (title, announce, content, views) VALUES (?, ?, ?, ?)', [$title, $announce, $content, $views]);
+        $this->runQuery(
+            'INSERT INTO articles (title, slug, announce, content, views) VALUES (?, ?, ?, ?, ?)',
+            [$title, $this->nextArticleSlug(), $announce, $content, $views],
+        );
 
         return (int)$this->pdo()->lastInsertId();
+    }
+
+    protected function readArticleSlug(int $id): string
+    {
+        return (string)$this->fetchValue('SELECT slug FROM articles WHERE id = ?', [$id]);
+    }
+
+    protected function nextArticleSlug(): string
+    {
+        $this->articleSlugCounter++;
+
+        return "article-$this->articleSlugCounter";
     }
 
     protected function linkArticle(int $articleId, int $categoryId, string $publishedAt, int $views = 0): void

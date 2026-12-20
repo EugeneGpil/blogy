@@ -144,6 +144,7 @@ final class DrawArticleImagesTaskTest extends ServiceTestCase
     {
         return new SeedArticle(
             number: $article->number,
+            slug: $article->slug,
             title: $article->title,
             announce: $article->announce,
             content: $article->content,

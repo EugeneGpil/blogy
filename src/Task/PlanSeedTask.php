@@ -11,6 +11,7 @@ use App\Models\SeedImage;
 use App\Models\SeedOptions;
 use App\Models\SeedPlan;
 use App\Seed\ArticleImageFiles;
+use App\Seed\ArticleSlugger;
 use App\Seed\LoremGenerator;
 use DateTimeImmutable;
 use Random\Engine\Mt19937;
@@ -23,8 +24,10 @@ final class PlanSeedTask
     private const MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
     private const MAX_GRADIENT_CHANNEL = 0xC0;
 
-    public function __construct(private readonly LoremGenerator $lorem)
-    {
+    public function __construct(
+        private readonly LoremGenerator $lorem,
+        private readonly ArticleSlugger $slugger,
+    ) {
     }
 
     public function run(SeedOptions $options, DateTimeImmutable $now): SeedPlan
@@ -37,8 +40,17 @@ final class PlanSeedTask
         }
 
         $articles = [];
+        $takenSlugs = [];
         for ($number = 1; $number <= $options->articleCount; $number++) {
-            $articles[] = $this->planArticle($randomizer, $number, $options->categoryCount, $now);
+            $article = $this->planArticle(
+                randomizer: $randomizer,
+                number: $number,
+                categoryCount: $options->categoryCount,
+                now: $now,
+                takenSlugs: $takenSlugs,
+            );
+            $takenSlugs[$article->slug] = true;
+            $articles[] = $article;
         }
 
         return new SeedPlan($categories, $articles);
@@ -55,8 +67,16 @@ final class PlanSeedTask
         );
     }
 
-    private function planArticle(Randomizer $randomizer, int $number, int $categoryCount, DateTimeImmutable $now): SeedArticle
-    {
+    /**
+     * @param array<string, true> $takenSlugs
+     */
+    private function planArticle(
+        Randomizer $randomizer,
+        int $number,
+        int $categoryCount,
+        DateTimeImmutable $now,
+        array $takenSlugs,
+    ): SeedArticle {
         $title = $this->lorem->createTitle($randomizer);
         $announce = $this->lorem->createAnnounce($randomizer);
         $content = $this->lorem->createContent($randomizer);
@@ -68,6 +88,7 @@ final class PlanSeedTask
 
         return new SeedArticle(
             number: $number,
+            slug: $this->slugger->createUniqueSlug($title, $takenSlugs),
             title: $title,
             announce: $announce,
             content: $content,

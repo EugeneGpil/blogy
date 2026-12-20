@@ -19,6 +19,7 @@ final class ArticleFactory
     {
         return new ArticleCard(
             id: (int)$row['id'],
+            slug: (string)$row['slug'],
             title: (string)$row['title'],
             announce: (string)$row['announce'],
             publishedAt: new DateTimeImmutable($row['published_at']),
@@ -33,6 +34,7 @@ final class ArticleFactory
     {
         return new ArticleDetail(
             id: (int)$row['id'],
+            slug: (string)$row['slug'],
             title: (string)$row['title'],
             announce: (string)$row['announce'],
             content: (string)$row['content'],

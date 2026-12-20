@@ -7,6 +7,7 @@ namespace Tests\Task;
 use App\Enum\ImageVariant;
 use App\Models\SeedOptions;
 use App\Models\SeedPlan;
+use App\Seed\ArticleSlugger;
 use App\Task\PlanSeedTask;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\Test;
@@ -170,6 +171,39 @@ final class PlanSeedTaskTest extends ServiceTestCase
             $this->assertLessThanOrEqual(500, strlen($article->announce));
             $this->assertNotSame('', $article->content);
         }
+    }
+
+    #[Test]
+    public function it_gives_every_article_a_unique_slug_the_router_accepts(): void
+    {
+        $slugs = array_map(static fn($article): string => $article->slug, $this->plan(articles: 300)->articles);
+
+        $this->assertCount(300, array_unique($slugs));
+        foreach ($slugs as $slug) {
+            // Matches a router slug: lower case a-z0-9 words joined by single hyphens, 1-100 chars: "php-8" -> match
+            $this->assertMatchesRegularExpression('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug);
+            $this->assertLessThanOrEqual(100, strlen($slug));
+        }
+    }
+
+    #[Test]
+    public function it_derives_every_slug_from_its_title_with_at_most_a_numeric_suffix(): void
+    {
+        $slugger = new ArticleSlugger();
+
+        foreach ($this->plan(articles: 300)->articles as $article) {
+            $base = $slugger->createUniqueSlug($article->title, []);
+            // Matches the title slug with an optional counter: "x" or "x-2" -> match
+            $this->assertMatchesRegularExpression('/^' . preg_quote($base, '/') . '(-\\d+)?$/', $article->slug);
+        }
+    }
+
+    #[Test]
+    public function it_plans_the_same_slugs_for_the_same_seed(): void
+    {
+        $slugsOf = static fn(SeedPlan $plan): array => array_map(static fn($article): string => $article->slug, $plan->articles);
+
+        $this->assertSame($slugsOf($this->plan(articles: 100)), $slugsOf($this->plan(articles: 100)));
     }
 
     private function plan(int $categories = 5, int $articles = 60, int $seed = 42): SeedPlan

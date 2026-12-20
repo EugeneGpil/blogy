@@ -91,14 +91,14 @@ final class SchemaTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_has_no_slug_or_image_column_on_articles(): void
+    public function it_has_a_slug_column_on_articles(): void
     {
         $names = array_column(
             $this->fetchRows('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$this->databaseName(), 'articles']),
             'COLUMN_NAME',
         );
 
-        $this->assertNotContains('slug', $names);
+        $this->assertContains('slug', $names);
         $this->assertNotContains('image', $names);
     }
 
@@ -181,7 +181,7 @@ final class SchemaTest extends DatabaseTestCase
         );
 
         $this->assertNotContains('published_at', $columns);
-        $this->assertSame(['PRIMARY'], $indexes);
+        $this->assertEqualsCanonicalizing(['PRIMARY', 'uq_articles_slug'], $indexes);
     }
 
     #[Test]
@@ -435,6 +435,23 @@ final class SchemaTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function it_rejects_a_duplicate_article_slug(): void
+    {
+        $statement = $this->pdo()->prepare('INSERT INTO articles (title, slug, announce, content) VALUES (?, ?, ?, ?)');
+        $statement->execute(['One', 'same', 'a', 'c']);
+
+        $this->assertDatabaseRejects(static fn() => $statement->execute(['Two', 'same', 'a', 'c']));
+    }
+
+    #[Test]
+    public function it_rejects_an_article_without_a_slug(): void
+    {
+        $statement = $this->pdo()->prepare('INSERT INTO articles (title, announce, content) VALUES (?, ?, ?)');
+
+        $this->assertDatabaseRejects(static fn() => $statement->execute(['One', 'a', 'c']));
+    }
+
+    #[Test]
     public function it_rejects_a_duplicate_image_for_the_same_model_and_variant(): void
     {
         $this->insertImage(1, 'mobile.fallback');
@@ -498,9 +515,9 @@ final class SchemaTest extends DatabaseTestCase
     {
         $title = "Rocket \u{1F680} and \u{1F600} caf\u{E9}";
         $statement = $this->pdo()->prepare(
-            'INSERT INTO articles (title, announce, content) VALUES (?, ?, ?)',
+            'INSERT INTO articles (title, slug, announce, content) VALUES (?, ?, ?, ?)',
         );
-        $statement->execute([$title, "\u{1F4A1}", "\u{1F680} body"]);
+        $statement->execute([$title, 'emoji', "\u{1F4A1}", "\u{1F680} body"]);
 
         $row = $this->fetchExistingRow('SELECT title, announce, content FROM articles', []);
 
@@ -559,9 +576,9 @@ final class SchemaTest extends DatabaseTestCase
     {
         $body = str_repeat('x', 200000);
         $statement = $this->pdo()->prepare(
-            'INSERT INTO articles (title, announce, content) VALUES (?, ?, ?)',
+            'INSERT INTO articles (title, slug, announce, content) VALUES (?, ?, ?, ?)',
         );
-        $statement->execute(['Big', 'Announce', $body]);
+        $statement->execute(['Big', 'big', 'Announce', $body]);
 
         $this->assertSame(200000, (int)$this->fetchExistingRow('SELECT LENGTH(content) AS size FROM articles')['size']);
     }
@@ -570,10 +587,10 @@ final class SchemaTest extends DatabaseTestCase
     public function it_rejects_a_title_longer_than_255_characters_in_strict_mode(): void
     {
         $statement = $this->pdo()->prepare(
-            'INSERT INTO articles (title, announce, content) VALUES (?, ?, ?)',
+            'INSERT INTO articles (title, slug, announce, content) VALUES (?, ?, ?, ?)',
         );
 
-        $this->assertDatabaseRejects(static fn() => $statement->execute([str_repeat('a', 256), 'A', 'C']));
+        $this->assertDatabaseRejects(static fn() => $statement->execute([str_repeat('a', 256), 'a', 'A', 'C']));
     }
 
     private function link(int $articleId, int $categoryId): void

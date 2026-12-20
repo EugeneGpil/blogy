@@ -60,8 +60,8 @@ final class ScheduleRunCommandTest extends DatabaseTestCase
     {
         $category = $this->insertCategory('PHP');
         $this->pdo()
-            ->prepare('INSERT INTO articles (id, title, announce, content, views) VALUES (1, ?, ?, ?, ?)')
-            ->execute(['Title', 'Announce', 'Content', 5]);
+            ->prepare('INSERT INTO articles (id, title, slug, announce, content, views) VALUES (1, ?, ?, ?, ?, ?)')
+            ->execute(['Title', 'title', 'Announce', 'Content', 5]);
         $this->pdo()->exec("INSERT INTO article_category (article_id, category_id, published_at, views) VALUES (1, $category, '2024-01-02 03:04:05', 0)");
     }
 

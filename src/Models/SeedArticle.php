@@ -14,6 +14,7 @@ final readonly class SeedArticle
      */
     public function __construct(
         public int $number,
+        public string $slug,
         public string $title,
         public string $announce,
         public string $content,

@@ -1,1 +1,1 @@
-<a href="{article_url id=$page->title}">a</a>
+<a href="{article_url slug=$page->title}">a</a>

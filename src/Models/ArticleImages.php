@@ -13,4 +13,9 @@ final readonly class ArticleImages
         public ?ImageFile $mobileFallback,
     ) {
     }
+
+    public function pickCover(): ImageFile
+    {
+        return $this->mobileFallback ?? $this->desktopFallback ?? ImageFile::placeholder();
+    }
 }

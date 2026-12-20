@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Seed;
 
 use App\Enum\ImageFormat;
+use App\Models\ImageFile;
 use App\Ship\Paths;
 use DirectoryIterator;
 use Generator;
@@ -13,7 +14,7 @@ use RuntimeException;
 
 final class ArticleImageFiles
 {
-    public const PUBLIC_PREFIX = '/uploads/articles/';
+    public const PUBLIC_PREFIX = ImageFile::PUBLIC_UPLOADS_PREFIX . 'articles/';
 
     public function __construct(private readonly Paths $paths)
     {

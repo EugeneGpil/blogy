@@ -66,10 +66,10 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $category = $this->insertCategory('PHP');
         $id = $this->insertArticleWith('Title X', 'Announce X', 'Content X', 42);
         $this->linkArticle($id, $category, '2024-03-04 05:06:07');
-        $this->insertArticleImage($id, 'desktop.modern', '/img/d.webp', 800, 500);
-        $this->insertArticleImage($id, 'desktop.fallback', '/img/d.jpg', 801, 501);
-        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 400, 250);
-        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 401, 251);
+        $this->insertArticleImage($id, 'desktop.modern', '/uploads/d.webp', 800, 500);
+        $this->insertArticleImage($id, 'desktop.fallback', '/uploads/d.jpg', 801, 501);
+        $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 400, 250);
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 401, 251);
 
         $detail = $this->repository->findById($id);
 
@@ -80,10 +80,10 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->assertSame('Content X', $detail->content);
         $this->assertSame(42, $detail->views);
         $this->assertEquals(new DateTimeImmutable('2024-03-04 05:06:07'), $detail->publishedAt);
-        $this->assertEquals(new ImageFile('/img/d.webp', 800, 500), $detail->images->desktopModern);
-        $this->assertEquals(new ImageFile('/img/d.jpg', 801, 501), $detail->images->desktopFallback);
-        $this->assertEquals(new ImageFile('/img/m.webp', 400, 250), $detail->images->mobileModern);
-        $this->assertEquals(new ImageFile('/img/m.jpg', 401, 251), $detail->images->mobileFallback);
+        $this->assertEquals(new ImageFile('/uploads/d.webp', 800, 500), $detail->images->desktopModern);
+        $this->assertEquals(new ImageFile('/uploads/d.jpg', 801, 501), $detail->images->desktopFallback);
+        $this->assertEquals(new ImageFile('/uploads/m.webp', 400, 250), $detail->images->mobileModern);
+        $this->assertEquals(new ImageFile('/uploads/m.jpg', 401, 251), $detail->images->mobileFallback);
     }
 
     #[Test]
@@ -136,12 +136,12 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     public function it_returns_only_the_images_that_exist(): void
     {
         $id = $this->insertArticle();
-        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 400, 250);
+        $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 400, 250);
 
         $detail = $this->repository->findById($id);
 
         $this->assertNotNull($detail);
-        $this->assertEquals(new ImageFile('/img/m.webp', 400, 250), $detail->images->mobileModern);
+        $this->assertEquals(new ImageFile('/uploads/m.webp', 400, 250), $detail->images->mobileModern);
         $this->assertNull($detail->images->desktopModern);
         $this->assertNull($detail->images->desktopFallback);
         $this->assertNull($detail->images->mobileFallback);
@@ -152,8 +152,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     {
         $id = $this->insertArticle();
         $other = $this->insertArticle();
-        $this->insertArticleImage($other, 'desktop.modern', '/img/other.webp', 1, 1);
-        $this->runQuery("INSERT INTO images (model_type, model_id, variant, path, width, height) VALUES ('category', ?, 'desktop.modern', '/img/c.webp', 1, 1)", [$id]);
+        $this->insertArticleImage($other, 'desktop.modern', '/uploads/other.webp', 1, 1);
+        $this->runQuery("INSERT INTO images (model_type, model_id, variant, path, width, height) VALUES ('category', ?, 'desktop.modern', '/uploads/c.webp', 1, 1)", [$id]);
 
         $detail = $this->repository->findById($id);
 
@@ -312,8 +312,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $category = $this->insertCategory('PHP');
         $id = $this->insertArticleWith('Card title', 'Card announce', 'c', 0);
         $this->linkArticle($id, $category, '2024-05-06 07:08:09');
-        $this->insertArticleImage($id, 'desktop.modern', '/img/d.webp', 800, 500);
-        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 400, 250);
+        $this->insertArticleImage($id, 'desktop.modern', '/uploads/d.webp', 800, 500);
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 400, 250);
 
         $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0);
 
@@ -322,10 +322,10 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->assertSame('Card title', $cards[0]->title);
         $this->assertSame('Card announce', $cards[0]->announce);
         $this->assertEquals(new DateTimeImmutable('2024-05-06 07:08:09'), $cards[0]->publishedAt);
-        $this->assertEquals(new ImageFile('/img/d.webp', 800, 500), $cards[0]->images->desktopModern);
+        $this->assertEquals(new ImageFile('/uploads/d.webp', 800, 500), $cards[0]->images->desktopModern);
         $this->assertNull($cards[0]->images->desktopFallback);
         $this->assertNull($cards[0]->images->mobileModern);
-        $this->assertEquals(new ImageFile('/img/m.jpg', 400, 250), $cards[0]->images->mobileFallback);
+        $this->assertEquals(new ImageFile('/uploads/m.jpg', 400, 250), $cards[0]->images->mobileFallback);
     }
 
     #[Test]
@@ -414,7 +414,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $similar = $this->insertArticleWith('Similar', 'Similar announce', 'c', 0);
         $this->linkArticle($source, $category, '2024-01-01 00:00:00');
         $this->linkArticle($similar, $category, '2024-04-05 06:07:08');
-        $this->insertArticleImage($similar, 'desktop.fallback', '/img/d.jpg', 800, 500);
+        $this->insertArticleImage($similar, 'desktop.fallback', '/uploads/d.jpg', 800, 500);
 
         $cards = $this->repository->findSimilar($source, 5);
 
@@ -422,7 +422,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->assertSame('Similar', $cards[0]->title);
         $this->assertSame('Similar announce', $cards[0]->announce);
         $this->assertEquals(new DateTimeImmutable('2024-04-05 06:07:08'), $cards[0]->publishedAt);
-        $this->assertEquals(new ImageFile('/img/d.jpg', 800, 500), $cards[0]->images->desktopFallback);
+        $this->assertEquals(new ImageFile('/uploads/d.jpg', 800, 500), $cards[0]->images->desktopFallback);
         $this->assertNull($cards[0]->images->desktopModern);
     }
 
@@ -530,7 +530,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $category = $this->insertCategory('PHP');
         $id = $this->insertArticleWith('T', 'Ann', 'c', 0);
         $this->linkArticle($id, $category, '2024-06-07 08:09:10');
-        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 400, 250);
+        $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 400, 250);
 
         $groups = $this->findLatestPerCategory(3);
 
@@ -538,7 +538,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->assertSame('T', $card->title);
         $this->assertSame('Ann', $card->announce);
         $this->assertEquals(new DateTimeImmutable('2024-06-07 08:09:10'), $card->publishedAt);
-        $this->assertEquals(new ImageFile('/img/m.webp', 400, 250), $card->images->mobileModern);
+        $this->assertEquals(new ImageFile('/uploads/m.webp', 400, 250), $card->images->mobileModern);
         $this->assertNull($card->images->desktopModern);
     }
 
@@ -616,7 +616,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $category = $this->insertCategory('PHP');
         $id = $this->insertArticle('A');
         $this->linkArticle($id, $category, '2024-01-01 00:00:00');
-        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 400, 250);
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 400, 250);
 
         $cards = $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0);
 
@@ -624,7 +624,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->assertNull($cards[0]->images->desktopModern);
         $this->assertNull($cards[0]->images->desktopFallback);
         $this->assertNull($cards[0]->images->mobileModern);
-        $this->assertEquals(new ImageFile('/img/m.jpg', 400, 250), $cards[0]->images->mobileFallback);
+        $this->assertEquals(new ImageFile('/uploads/m.jpg', 400, 250), $cards[0]->images->mobileFallback);
     }
 
     #[Test]
@@ -633,10 +633,10 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $category = $this->insertCategory('PHP');
         $id = $this->insertArticle('A');
         $this->linkArticle($id, $category, '2024-01-01 00:00:00');
-        $this->insertArticleImage($id, 'desktop.modern', '/img/dm.webp', 800, 500);
-        $this->insertArticleImage($id, 'desktop.fallback', '/img/df.jpg', 800, 500);
-        $this->insertArticleImage($id, 'mobile.modern', '/img/mm.webp', 400, 250);
-        $this->insertArticleImage($id, 'mobile.fallback', '/img/mf.jpg', 400, 250);
+        $this->insertArticleImage($id, 'desktop.modern', '/uploads/dm.webp', 800, 500);
+        $this->insertArticleImage($id, 'desktop.fallback', '/uploads/df.jpg', 800, 500);
+        $this->insertArticleImage($id, 'mobile.modern', '/uploads/mm.webp', 400, 250);
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/mf.jpg', 400, 250);
 
         $this->assertCount(1, $this->repository->findPageByCategory($category, ArticleSort::Date, 10, 0));
         $this->assertCount(1, $this->findLatestPerCategory(3)[0]->articles);
@@ -774,7 +774,6 @@ final class ArticleRepositoryTest extends DatabaseTestCase
     }
 
     /**
-     * @param int $perCategory
      * @return list<CategoryLatestArticles>
      */
     private function findLatestPerCategory(int $perCategory): array

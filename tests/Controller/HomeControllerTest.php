@@ -7,6 +7,7 @@ namespace Tests\Controller;
 use App\Ship\Http\Request;
 use App\Ship\Http\Response;
 use App\Ship\Http\Router;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Ship\Database\DatabaseTestCase;
 
@@ -99,17 +100,17 @@ final class HomeControllerTest extends DatabaseTestCase
     public function it_renders_a_picture_with_webp_source_lazy_loading_and_sizes(): void
     {
         [$id] = $this->seedOne('Pic');
-        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 600, 375);
-        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 600, 375);
-        $this->insertArticleImage($id, 'desktop.modern', '/img/d.webp', 1200, 750);
-        $this->insertArticleImage($id, 'desktop.fallback', '/img/d.jpg', 1200, 750);
+        $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 600, 375);
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 600, 375);
+        $this->insertArticleImage($id, 'desktop.modern', '/uploads/d.webp', 1200, 750);
+        $this->insertArticleImage($id, 'desktop.fallback', '/uploads/d.jpg', 1200, 750);
 
         $body = $this->get()->body;
 
         $this->assertStringContainsString('<picture', $body);
         $this->assertStringContainsString('type="image/webp"', $body);
-        $this->assertStringContainsString('/img/m.webp', $body);
-        $this->assertStringContainsString('/img/d.webp', $body);
+        $this->assertStringContainsString('/uploads/m.webp', $body);
+        $this->assertStringContainsString('/uploads/d.webp', $body);
         $this->assertStringContainsString('media="(min-width: 992px)"', $body);
         $this->assertStringContainsString('loading="lazy"', $body);
         $this->assertStringContainsString('alt="Pic"', $body);
@@ -121,7 +122,7 @@ final class HomeControllerTest extends DatabaseTestCase
     public function it_escapes_the_image_alt_text(): void
     {
         [$id] = $this->seedOne('Say "hi" <i>');
-        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 600, 375);
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 600, 375);
 
         $body = $this->get()->body;
 
@@ -130,14 +131,26 @@ final class HomeControllerTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function it_renders_a_card_without_images_without_a_picture(): void
+    public function it_escapes_a_script_title_in_the_image_alt(): void
     {
-        $this->seedOne('Bare');
+        [$id] = $this->seedOne('a <script> title');
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 600, 375);
 
         $body = $this->get()->body;
 
-        $this->assertStringContainsString('Bare', $body);
-        $this->assertStringNotContainsString('<picture', $body);
+        $this->assertStringNotContainsString('<script>', $body);
+        $this->assertStringContainsString('alt="a &lt;script&gt; title"', $body);
+    }
+
+    #[Test]
+    public function it_renders_the_placeholder_for_a_card_without_images(): void
+    {
+        [$id] = $this->seedOne('Bare');
+
+        $body = $this->get()->body;
+
+        $this->assertPlaceholderCard($body, $id, 'Bare');
+        $this->assertStringNotContainsString('<source', $body);
     }
 
     #[Test]
@@ -176,39 +189,107 @@ final class HomeControllerTest extends DatabaseTestCase
     public function it_uses_the_desktop_fallback_as_the_img_when_the_mobile_one_is_missing(): void
     {
         [$id] = $this->seedOne('Desk');
-        $this->insertArticleImage($id, 'desktop.fallback', '/img/d.jpg', 1200, 750);
+        $this->insertArticleImage($id, 'desktop.fallback', '/uploads/d.jpg', 1200, 750);
 
         $body = $this->get()->body;
 
-        $this->assertMatchesRegularExpression('/<img[^>]*src="\/img\/d\.jpg"[^>]*width="1200"[^>]*height="750"/', $body);
+        $this->assertMatchesRegularExpression('/<img[^>]*src="\/uploads\/d\.jpg"[^>]*width="1200"[^>]*height="750"/', $body);
     }
 
     #[Test]
-    public function it_renders_no_image_link_when_both_fallbacks_are_missing(): void
+    public function it_renders_the_placeholder_when_both_fallbacks_are_missing(): void
     {
         [$id] = $this->seedOne('Modern only');
-        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 600, 375);
-        $this->insertArticleImage($id, 'desktop.modern', '/img/d.webp', 1200, 750);
+        $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 600, 375);
+        $this->insertArticleImage($id, 'desktop.modern', '/uploads/d.webp', 1200, 750);
+
+        $this->assertPlaceholderCard($this->get()->body, $id, 'Modern only');
+    }
+
+    #[Test]
+    public function it_uses_the_mobile_fallback_as_the_img_with_its_size(): void
+    {
+        [$id] = $this->seedOne('Mob');
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 600, 375);
+        $this->insertArticleImage($id, 'desktop.fallback', '/uploads/d.jpg', 1200, 750);
 
         $body = $this->get()->body;
 
-        $this->assertStringNotContainsString('<img', $body);
-        $this->assertStringNotContainsString('<picture', $body);
-        $this->assertStringContainsString('Modern only', $body);
+        $this->assertMatchesRegularExpression('/<img[^>]*src="\/uploads\/m\.jpg"[^>]*width="600"[^>]*height="375"/', $body);
+        $this->assertStringNotContainsString('/images/placeholder.svg', $body);
+    }
+
+    #[Test]
+    #[DataProvider('invalidPaths')]
+    public function it_never_prints_an_invalid_path_and_shows_the_placeholder(string $path): void
+    {
+        [$id] = $this->seedOne('Evil');
+        $this->insertArticleImage($id, 'mobile.fallback', $path, 600, 375);
+        $this->insertArticleImage($id, 'desktop.modern', $path, 1200, 750);
+        $this->insertArticleImage($id, 'mobile.modern', $path, 600, 375);
+        $this->insertArticleImage($id, 'desktop.fallback', $path, 1200, 750);
+
+        $body = $this->get()->body;
+
+        $this->assertStringNotContainsString(htmlspecialchars($path), $body);
+        $this->assertStringNotContainsString('evil.jpg', $body);
+        $this->assertStringNotContainsString('%2e%2e', $body);
+        $this->assertPlaceholderCard($body, $id, 'Evil');
+    }
+
+    #[Test]
+    public function it_drops_only_the_invalid_variant_and_keeps_the_valid_ones(): void
+    {
+        [$id] = $this->seedOne('Mixed');
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/a.jpg, /evil.jpg 2x', 600, 375);
+        $this->insertArticleImage($id, 'desktop.fallback', '/uploads/d.jpg', 1200, 750);
+        $this->insertArticleImage($id, 'desktop.modern', '/uploads/d.webp', 1200, 750);
+
+        $body = $this->get()->body;
+
+        $this->assertStringNotContainsString('evil.jpg', $body);
+        $this->assertMatchesRegularExpression('/<img[^>]*src="\/uploads\/d\.jpg"/', $body);
+        $this->assertStringContainsString('/uploads/d.webp', $body);
+        $this->assertStringContainsString('media="(min-width: 992px)"', $body);
+    }
+
+    #[Test]
+    public function it_escapes_the_title_in_the_placeholder_alt(): void
+    {
+        $this->seedOne('Say "hi" <i>');
+
+        $body = $this->get()->body;
+
+        $this->assertStringNotContainsString('<i>', $body);
+        $this->assertStringContainsString('alt="Say &quot;hi&quot; &lt;i&gt;"', $body);
+        $this->assertStringContainsString('/images/placeholder.svg', $body);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function invalidPaths(): array
+    {
+        return [
+            'comma list' => ['/uploads/a.jpg, /evil.jpg 2x'],
+            'encoded traversal' => ['/uploads/%2e%2e/images/placeholder.svg'],
+            'dot dot segment' => ['/uploads/../etc/evil.jpg'],
+            'absolute url' => ['https://evil.com/uploads/evil.jpg'],
+        ];
     }
 
     #[Test]
     public function it_puts_the_desktop_sources_before_the_mobile_one_and_the_img_last(): void
     {
         [$id] = $this->seedOne('Order');
-        $this->insertArticleImage($id, 'mobile.modern', '/img/m.webp', 600, 375);
-        $this->insertArticleImage($id, 'mobile.fallback', '/img/m.jpg', 600, 375);
-        $this->insertArticleImage($id, 'desktop.modern', '/img/d.webp', 1200, 750);
+        $this->insertArticleImage($id, 'mobile.modern', '/uploads/m.webp', 600, 375);
+        $this->insertArticleImage($id, 'mobile.fallback', '/uploads/m.jpg', 600, 375);
+        $this->insertArticleImage($id, 'desktop.modern', '/uploads/d.webp', 1200, 750);
 
         $body = $this->get()->body;
 
-        $desktop = strpos($body, '/img/d.webp');
-        $mobile = strpos($body, 'srcset="/img/m.webp"');
+        $desktop = strpos($body, '/uploads/d.webp');
+        $mobile = strpos($body, 'srcset="/uploads/m.webp"');
         $img = strpos($body, '<img');
         $this->assertNotFalse($desktop);
         $this->assertNotFalse($mobile);
@@ -235,14 +316,23 @@ final class HomeControllerTest extends DatabaseTestCase
         $this->assertStringContainsString('second-4', $body);
     }
 
+    private function assertPlaceholderCard(string $body, int $articleId, string $title): void
+    {
+        $this->assertStringContainsString("<a class=\"article-card__image-link\" href=\"/article?id=$articleId\"", $body);
+        $this->assertMatchesRegularExpression(
+            '/<img[^>]*src="\/images\/placeholder\.svg"[^>]*width="1200"[^>]*height="750"/',
+            $body,
+        );
+        $this->assertMatchesRegularExpression('/<img[^>]*loading="lazy"/', $body);
+        $this->assertStringContainsString('alt="' . htmlspecialchars($title) . '"', $body);
+    }
+
     private function get(): Response
     {
         return $this->container()->get(Router::class)->dispatch(new Request([], 'GET', '/'));
     }
 
     /**
-     * @param string $title
-     * @param string $publishedAt
      * @return array{0: int, 1: int}
      */
     private function seedOne(string $title, string $publishedAt = '2024-01-01 00:00:00'): array

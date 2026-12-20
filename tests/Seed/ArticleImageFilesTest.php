@@ -27,6 +27,12 @@ final class ArticleImageFilesTest extends ServiceTestCase
     }
 
     #[Test]
+    public function it_keeps_the_public_prefix_under_uploads_articles(): void
+    {
+        $this->assertSame('/uploads/articles/', ArticleImageFiles::PUBLIC_PREFIX);
+    }
+
+    #[Test]
     public function it_deletes_jpg_and_webp_files_and_returns_their_count(): void
     {
         $this->root->writeArticleFile('1-desktop.fallback.jpg');

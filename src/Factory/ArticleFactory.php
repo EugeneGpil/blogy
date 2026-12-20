@@ -57,10 +57,10 @@ final class ArticleFactory
 
     private function createImageFile(?string $path, ?int $width, ?int $height): ?ImageFile
     {
-        if ($path === null) {
-            return null;
+        if ($path !== null && ImageFile::isPublicUploadPath($path)) {
+            return new ImageFile(path: $path, width: (int)$width, height: (int)$height);
         }
 
-        return new ImageFile(path: $path, width: (int)$width, height: (int)$height);
+        return null;
     }
 }

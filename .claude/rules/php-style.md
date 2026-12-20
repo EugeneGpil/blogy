@@ -12,7 +12,7 @@ Mandatory for new code and every edit. Check the changed code against this file 
 - No Yoda conditions. Never mix `&&` and `||` in one expression: name the sub-expression with a question-shaped variable.
 - Five or more arguments in a call: named arguments, one per line.
 - Curly braces even for a one-line body. Constructor promotion with `readonly`.
-- **Early return:** the short case of a condition leaves first; the main path is never wrapped in an `if`; no
+- **Early return:** the short case of a guard on a result or a failed precondition (`if (!$row)`, `=== null`, a check that throws) leaves first; a named flag is checked positively, see Naming; the main path is never wrapped in an `if`; no
   `else` after a branch that returned; a loop body is not wrapped in one `if` (`continue`); no result
   variable overwritten by a row of `if`s - return from each branch, most specific first.
 
@@ -22,7 +22,10 @@ Mandatory for new code and every edit. Check the changed code against this file 
   `Manager`, `Util`, `Data`, `process()`. A name says what the thing is, holds or does, with its unit.
 - A bool reads as a question: `isActive`, `hasNext`, `canRetry`, `shouldShowPanel`. Imperative bool names
   (`$skipCache`, `$excludeHidden`) are forbidden.
-- **No negative names** (`$isNotFound`, `hasNoItems()`, `$unverified`): name the positive state, negate at the call site.
+- **Only positive names** (not `$isNotFound`, `hasNoItems()`, `$unverified`): name the positive state, negate at the call site.
+- **Only positive conditions on a named flag:** `if ($isFresh)`, not `if (!$isFresh)`. When the positive branch is
+  the long one, do not invert the condition to put the short case first: give each mode its own positive check
+  with a `return`, the default case last. Guards on results (`if (!$row)`, `if ($x === null)`) stay as they are.
 - Interfaces are named after their role, no `Interface` suffix, no `I` prefix. Abstract classes keep `Abstract`.
 - No bare literals for states (`=== 9`): a constant or an enum case. A constant for repeated numbers (`PER_PAGE = 9`).
 
@@ -34,8 +37,11 @@ Mandatory for new code and every edit. Check the changed code against this file 
 - **No flag parameters**, private methods included: a method that branches on a `bool` does two jobs. Give each
   case its own method and pass the differing step as a `Closure` when they share code. A `bool` that is data
   (stored, sent as is) is fine.
-- **Our own types dispatch by method, not by `instanceof`:** an abstract base class or an enum method, not an
-  interface plus a check. `instanceof` stays for vendor input whose other branches really run.
+- **Our own types dispatch by method, not by `instanceof`:** callers call a method and each type answers it
+  (an interface method, an abstract method or an enum method); they never check the type first. `instanceof`
+  stays for vendor input whose other branches really run.
+- **Interface or abstract class:** a contract with no shared code is an interface (`Command`). An abstract class is
+  only for a base that carries shared code or state; never an abstract class holding nothing but abstract methods.
 - A trait is not a way to reuse code. Shared logic is a class both consumers call. A trait is justified only when
   the code must live inside the consumer (`$this`).
 

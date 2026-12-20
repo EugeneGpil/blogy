@@ -1,7 +1,7 @@
 ---
 name: naming
 description: >
-  Reviews the current diff in Blogy through ONE lens: names. Flags negative names (`$isNotFound`,
+  Reviews the current diff in Blogy through ONE lens: names. Flags non-positive names (`$isNotFound`,
   `hasNoItems()`, `$unverified`), imperative or neutral bool names, interfaces named with an `Interface` suffix
   or `I` prefix, role-free names (`Helper`, `Manager`, `process()`), names that claim the wrong type, unit or
   source, bare literals encoding states, and a docblock doing the name's job. Names the replacement and every
@@ -18,10 +18,14 @@ edit files.** Read the "Naming" part of `.claude/rules/php-style.md`.
 (a new file: all of them). PHP, SCSS class names and template variables are in scope.
 
 ## Flag
-1. **Negative names** - any method, variable, property, parameter, constant, enum case or test name that says
+1. **Non-positive names** - any method, variable, property, parameter, constant, enum case or test name that says
    what something is not (`Not`, `No`, `Non`, `Without`, `Never`, `Cannot`, `Missing`, a negating `Un-`/`In-`/`Dis-`):
    `$isNotFound`, `hasNoItems()`, `isInvalid()`. Name the positive state and negate at the call site; list every
    call site whose condition flips. Names fixed by a contract we do not own (a vendor method, an HTML attribute) stay.
+   Also flag a negated condition on a named flag (`if (!$flag)`, `if (!isX())`):
+   one positive check with a `return` per mode, the default case last. Name the rewrite. Not findings: guards on results
+   (`if (!$row)`, `if ($x === null)`), native checks (`!isset`, `!in_array`, `!is_file`) and guards that throw on a
+   failed precondition (`if (!$this->hasStatement($sql)) throw`).
 2. **Bool names that are not questions:** `$active`, `$allOk`, imperative `$skipCache`, `$excludeHidden`, neutral
    `eligible()` returning bool. Rename to `isX` / `hasX` / `canX` / `shouldX`, as a full descriptive question.
 3. **Methods that do not start with a verb** (`x()` instead of `getX()`), except `run()`, `__invoke()`.

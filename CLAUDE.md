@@ -7,7 +7,7 @@ a view counter and similar articles, a dev query panel, a seeder, SCSS (BEM), Do
 ## How work is done here
 
 Every change goes through `/blogy-ship <task>` (`.claude/commands/blogy-ship.md`): plan, a human gate, code,
-parallel review by narrow agents, tests, a manual pass, final gates. Agents live in `.claude/agents/`, the
+parallel review by narrow agents, the owner's manual review loop, then tests, a manual pass, final gates. Agents live in `.claude/agents/`, the
 rules they enforce in `.claude/rules/`. Open the rules file for the area you touch before writing code.
 
 | Rules file | Topic |
@@ -21,8 +21,9 @@ rules they enforce in `.claude/rules/`. Open the rules file for the area you tou
 
 - `declare(strict_types=1)`, PSR-4 `App\` -> `src/`; the only runtime dependency is `smarty/smarty`.
 - Parameters in the query string, never in the path. All pages are GET.
-- Chain: `Controller::__invoke -> Action::run -> [Task::run ->] Repository`. A Task is optional: only for a step an Action cannot hold alone. All SQL in repositories, through `Database`.
+- Chain: `Controller::__invoke -> Action::run -> [Task::run ->] Repository`; console: `bin/console.php -> CommandRunner -> src/Command/...Command::run(Input) -> Action::run -> [Task::run ->] Repository`. A Task is optional: only for a step an Action cannot hold alone. All SQL in repositories, through `Database`.
 - A known field set is a DTO or Entity, never an array or `stdClass`.
-- Early return, no flag parameters, no negative names, booleans read as questions.
+- Early return, no flag parameters, only positive names and conditions, booleans read as questions.
 - Comments only for a why the code cannot say. English everywhere. ASCII punctuation.
+- Only `App\Ship\Container`, in entries, `App\Ship\ContainerFactory` and tests only; no `app()` helper, no container inside `src/`.
 - Never commit, stage, branch or push from an agent. The owner commits by hand, one commit per milestone.

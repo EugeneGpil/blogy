@@ -25,7 +25,7 @@ the same contract at the same time, without seeing your code (TDD); you do not w
   repositories through `Database`. A known field set is a DTO/Entity, never an array.
 - **Comments: default to none.** No comment that restates a line, no docblock echoing native types, no
   banners. A docblock is all-or-nothing. English, ASCII punctuation.
-- **Early return, no flag parameters, no negative names, bool names are questions.**
+- **Early return, no flag parameters, only positive names and conditions, bool names are questions.**
 - Every query is prepared; `ORDER BY` from the enum whitelist; stay inside the query budget in `.claude/rules/project.md`.
 - Never mention anything outside the project itself in code, comments or the README.
 - **Never commit, stage, branch or push.**

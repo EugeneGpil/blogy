@@ -17,11 +17,20 @@ You get the task, the plan's **contract** (signatures, fields, the behaviour tab
    plan's "Files" section lists them; some do not exist yet, others are being edited right now). You may read
    unchanged code only for the signatures of collaborators, and existing tests for conventions. Do not run
    `git diff` to see the code. This is the whole point: a test written after reading the code copies its bugs.
-2. Write the tests in `tests/` (PHPUnit, mirrors `src/`): one behaviour-table row per test or data-provider row,
-   named after the behaviour (`it_returns_404_for_a_page_past_the_last`). Pure logic (`Paginator`, `Request`
-   getters, `ArticleSort`, row grouping) gets unit tests; repository SQL gets integration tests against the Docker
-   MySQL inside a transaction rolled back after each test. Assert the **outcome** the requirement states, never
-   an internal call or a private detail. Include every edge case in the table.
+2. Write the tests in `tests/` (PHPUnit): one behaviour-table row per test or data-provider row,
+   named after the behaviour (`it_returns_404_for_a_page_past_the_last`). Assert the **outcome** the requirement
+   states, never an internal call or a private detail. Include every edge case in the table. Pick the level:
+   - **Feature test (the default for an entry point)** in a test file named after the use case, mirroring `src/`. It
+     drives the real entry and checks what the user sees plus the stored state. A console command runs through
+     `$this->runCommand('name', [args])` (the `CommandRunner` from the real container, so output and error lines,
+     the exit code and the `group: ` prefix are the real ones) and asserts the lines and the database. An HTTP
+     page runs through the real Router/front controller with a request built from a query string, and asserts the
+     status, the rendered body and the query count; never call the Controller or the Action directly. Rebind a
+     collaborator in the container only to reach a state the real one cannot (a broken migration file).
+   - **Unit test** only for pure logic with no entry of its own (`Paginator`, `Request` getters, `ArticleSort`,
+     row grouping, line formatting), mirroring `src/`.
+   - **Integration test** for repository SQL against the Docker MySQL, in a throwaway database.
+   An Action or Task test calls its entry (`runCommand(...)` or the Router), not the Action; a Command's own test may call `Command::run(Input)` for line formatting.
 3. If a row of the contract is ambiguous, or the table and the requirements disagree, **do not guess**: write the
    test for the most literal reading, mark it in your report as `AMBIGUOUS` with the question, and carry on.
 4. Edit **test files only**. Tests will not run until `coder` has produced the classes; that is expected. Check

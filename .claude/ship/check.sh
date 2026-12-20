@@ -21,7 +21,7 @@ fi
 out=$(grep -rnE "\\\$_(GET|POST|SERVER|REQUEST|COOKIE)\b" src templates 2>/dev/null | grep -v "^src/Http/Request.php")
 [ -n "$out" ] && { echo "== superglobals outside Request =="; echo "$out"; hits=1; }
 
-out=$(grep -rnEi "new PDO\(|->(prepare|query|exec)\(" src 2>/dev/null | grep -vE "^src/(Database|Repository)/")
+out=$(grep -rnEi "new PDO\(|->(prepare|query|exec)\(" src 2>/dev/null | grep -vE "^src/(Ship/Database|Ship/Console|Repository)/")
 [ -n "$out" ] && { echo "== SQL or PDO outside Database/Repository =="; echo "$out"; hits=1; }
 
 out=$(grep -rnE "nofilter|escape:'none'|escape:\"none\"| style=" templates 2>/dev/null)
@@ -30,7 +30,7 @@ out=$(grep -rnE "nofilter|escape:'none'|escape:\"none\"| style=" templates 2>/de
 out=$(grep -rnE "!important" assets/scss 2>/dev/null)
 [ -n "$out" ] && { echo "== !important in SCSS =="; echo "$out"; hits=1; }
 
-out=$(grep -rLE "declare\(strict_types=1\);" --include='*.php' src bin public 2>/dev/null)
+out=$(grep -rLE "declare\(strict_types=1\);" --include='*.php' src bin config public 2>/dev/null)
 [ -n "$out" ] && { echo "== missing declare(strict_types=1) =="; echo "$out"; hits=1; }
 
 exit $hits

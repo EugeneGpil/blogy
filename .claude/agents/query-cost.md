@@ -24,7 +24,7 @@ job is to **prevent the problem before the data exists**: where a query would de
 rewrite now, concretely, even if nothing is slow today. A finding that says "fine for now" is not a finding.
 
 ## Triage - first, always
-On the surface: any SQL string, a repository, `Database`, `database/schema.sql`, the migrate script, the seeder,
+On the surface: any SQL string, a repository, `Database`, `database/migrations/`, the migrate script, the seeder,
 or a caller that makes a query run more often (a loop, a new page). Off the surface (templates, SCSS, docs,
 `.claude/`, tests that only assert): answer `APPROVE - no query or schema in the diff (<why>)` and stop.
 
@@ -35,13 +35,14 @@ or a caller that makes a query run more often (a loop, a new page). Off the surf
 3. **Count per page:** total against the budget table in `.claude/rules/project.md` ("SQL"); any query inside a loop; any N+1.
 4. **Growth, by reasoning first.** Walk the plan the optimizer must take and ask what each step reads at
    millions of rows:
-   - every `WHERE`, `JOIN` and `ORDER BY` has a usable index in `database/schema.sql`, and the index order
+   - every `WHERE`, `JOIN` and `ORDER BY` has a usable index in `database/migrations/`, and the index order
      matches the query (equality columns first, then the sort column); a composite or covering index beats two
      single ones when it lets `ORDER BY ... LIMIT` stop early without a filesort;
    - a window function or `GROUP BY` that must read every row of a join before it can cut to the top N (the
-     home query: `ROW_NUMBER()` over all article-category pairs) - say what it reads and propose the cheaper
-     shape (a per-category `LIMIT 3` through a lateral/derived query on the `(category_id, published_at)`
-     index, or a bounded candidate set), with the trade-off against the one-query budget;
+     home query written as a window function over all article-category pairs) - say what it reads
+     and measure the alternative (a lateral join was measured and still reads every link row of the category;
+     the candidate is a `UNION ALL` of one `ORDER BY ... LIMIT 3` per category built in PHP), with the
+     trade-off against the one-query budget;
    - **deep pagination:** `OFFSET n` reads and discards n rows; at a deep page that is the cost of the page.
      Propose keyset pagination (`WHERE (published_at, id) < (:last_at, :last_id)`) or a bound on the page
      number, and say what changes for the visitor;
@@ -49,8 +50,9 @@ or a caller that makes a query run more often (a loop, a new page). Off the surf
      or a stored counter, and what it changes;
    - the similar-articles join: rows read from `article_category` per source category; propose the index and
      a bound on the candidate set;
-   - the `views` counter: one hot row updated by every page view locks it; note the contention and the option
-     (a separate `article_views` table or batched writes) when relevant, without changing the budget silently;
+   - the `views` counter: one hot row updated by every page view locks it; note the contention when relevant,
+     without changing the budget silently. The split is decided: `articles.views` has no index, and
+     `article_category.views` is a 10-minute copy that carries the category sort index;
    - an index the change makes redundant, a prefix of another, or one with a low-cardinality leading column.
 5. **Measure only when reasoning cannot settle it.** Step 4 is the default and is always done. Measure when a
    query is new, when the optimizer's choice is in doubt (it often prefers a scan on a small table, so a local
@@ -70,13 +72,13 @@ or a caller that makes a query run more often (a loop, a new page). Off the surf
      if free space drops below 2 GB.
 6. **Writes:** `views = views + 1` is one atomic `UPDATE`, never read-modify-write; multi-row writes (the seeder)
    run in one transaction with prepared statements reused; foreign keys `ON DELETE CASCADE` (a delete cascades
-   over a big link table - note it); `IF NOT EXISTS` in the migrate script; a schema change keeps InnoDB and `utf8mb4`.
+   over a big link table - note it); `IF NOT EXISTS` in the first migration; a schema change keeps InnoDB and `utf8mb4`.
 7. **Result size:** unbounded results, `SELECT *` where a card needs five columns (and `content` is MEDIUMTEXT:
    never selected for a list), a missing separate `COUNT(*)` for pagination, a similar-articles query without `LIMIT 3`.
 
 ## Verdicts
 `INDEX` (missing, unusable or wrong column order - give the exact `CREATE INDEX`
-or the `schema.sql` line), `REWRITE` (a cheaper form exists - give the full SQL), `BOUND` (unbounded result or
+or the migrations line), `REWRITE` (a cheaper form exists - give the full SQL), `BOUND` (unbounded result or
 deep `OFFSET`), `LOOP` (N+1 - give the single query), `ATOMIC` (read-modify-write), `TXN` (missing transaction),
 `HOT` (a contention point, with the option), `UNMEASURED` (reasoned, not measured - give the SQL and the reasoning),
 `KEEP` (looked at, stays cheap at millions of rows - say why).

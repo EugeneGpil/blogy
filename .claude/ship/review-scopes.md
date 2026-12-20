@@ -6,12 +6,12 @@ Part of `/blogy-ship`. Read before step 4. What to do with the findings is in `.
 
 - `reviewer` - rules, bugs, security, coverage. Not the zones below.
 - `data-shape` - arrays/`stdClass` where a DTO belongs, request parsing below the controller, encoding in the chain.
-- `porto` - the chain `Controller -> Action -> [Task ->] Repository`, one `Action` per entry point, a Task is optional and a leaf,
+- `porto` - the chain `Controller (or console Command) -> Action -> [Task ->] Repository`, one `Action` per entry point, a Task is optional and a leaf,
   one public method per link, SQL only in repositories, constructor injection, placement and suffixes.
 - `query-cost` - indexes, growth at millions of rows, query budget per page, N+1, schema changes.
 - `security` - injection (SQL, XSS, PHP code, shell, header, template), traversal, redirects, information
   disclosure, secrets, nginx/Docker/Composer exposure.
-- `naming` - negative names, bool names, role-free names, interface names, bare state literals.
+- `naming` - non-positive names and negated flag conditions, bool names, role-free names, interface names, bare state literals.
 - `flag-parameter` - bool/mode parameters that switch behaviour, and literals at call sites.
 - `early-return` - the main path wrapped in an `if`, `else` after a leave, nested guards.
 - `polymorphism` - `instanceof`/`method_exists`/`match` over our own types or kinds, dead fallbacks.
@@ -21,7 +21,7 @@ Part of `/blogy-ship`. Read before step 4. What to do with the findings is in `.
 
 ## When a scope is skipped
 
-`porto` - unless the diff touches a controller, Action, Task, repository, `Kernel` or router, or adds a `new`
+`porto` - unless the diff touches a controller, Action, Task, repository, `public/index.php` or router, or adds a `new`
 or constructor parameter. `data-shape` - unless it changes a signature, a return type, an array shape, a DTO,
 `Request`, or adds a class. `query-cost` and `security` triage themselves (one-line APPROVE off their surface) and are never
 skipped. `naming` - unless the diff adds or renames an identifier. `flag-parameter` - unless it adds or changes a

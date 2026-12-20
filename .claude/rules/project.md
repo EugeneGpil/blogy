@@ -4,8 +4,10 @@
 
 - PHP 8.6, `declare(strict_types=1)` in every file, PSR-12, PSR-4 `App\` -> `src/`.
 - Runtime `require`: **only `smarty/smarty`** (plus `php` and `ext-*`). Dev tools go in `require-dev`
-  (Faker, PHPUnit, PHPStan, a formatter). No framework, ORM, query builder, router package, DI container or
-  validation library. No Redis, no cache layer, no extra services: nginx + php-fpm + mysql only.
+  (Faker, PHPUnit, PHPStan, a formatter). No framework, ORM, query builder, router package or
+  validation library; the only container is the tiny own `App\Ship\Container`, used in entry scripts
+  (`bin/console.php`, `public/index.php`), `App\Ship\ContainerFactory` and tests only. No Redis, no cache layer, no extra services: nginx + php-fpm + mysql, plus one scheduler
+  container (the php image looping `bin/console.php schedule:run`).
 - MySQL 9.7 LTS through PDO: `ERRMODE_EXCEPTION`, `FETCH_ASSOC`, `EMULATE_PREPARES = false`, charset `utf8mb4`.
 - Images for the seeder: PHP GD, drawn locally. Styles: SCSS compiled with Dart Sass by the `node` tool container through `make css`.
 - JS: none, or very little. Sorting and pagination are plain links.
@@ -29,13 +31,17 @@ Unknown path -> 404. Bad or missing `id`, or a missing record -> 404. `sort` out
 ## The call chain
 
 ```
-public/index.php -> Router -> Controller::__invoke -> Action::run -> [Task::run ->] Repository -> Database (PDO)
+public/index.php -> Router -> Controller::__invoke -> Action::run -> [Task::run ->] Repository -> PDO (Database later)
                                                                    \-> View (Smarty) renders what the Action returned
+bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action::run -> [Task::run ->] Repository
 ```
 
 - **Controller** - one class per route, one public method `__invoke()`. It builds a typed query DTO from
   `Request` (validation lives in `Request` typed getters), calls exactly **one** Action, passes the result to
   the view. No SQL, no HTML building, no superglobals, no second call next to the Action.
+- **Command** (`src/Command`) - the console twin of a controller: implements `App\Ship\Console\Command`, one public
+  method `run(Input): CommandResult`, calls exactly one Action (plus plain line-formatting helpers), never echoes or
+  exits; `bin/console.php` prints the result and exits. The runner checks the argument count against the registered placeholders before it builds the command, and answers with a usage line.
 - **Action** - one use case (`ShowHomeAction`, `ShowCategoryAction`, `ShowArticleAction`), one public method
   `run()`. It calls repositories (directly, or through a Task) and assembles the page data object. It never
   touches PDO.
@@ -44,9 +50,14 @@ public/index.php -> Router -> Controller::__invoke -> Action::run -> [Task::run 
   is the leaf: it calls a Repository, never another Task or an Action. The chain is never deeper than
   Controller -> Action -> Task. Helpers a Task needs are plain classes with a domain verb, never `run()`.
 - **Repository** - holds all SQL for one table family and runs it only through `Database`. Returns Entities.
+- **Ship** (`src/Ship/`) - shared framework-like infrastructure with no business meaning: `Container`, `ContainerException`,
+  `Database/` (`ConnectionFactory`, the migration tooling, later `Database` and `QueryLog`), later `Router`, `Request`, `View`.
+  It never depends on app code (business Actions, Tasks, Controllers, Repositories, Entities). The console's own tooling is Ship too and keeps the same Command -> Action -> Task -> Repository chain inside Ship: the migrate stack in `Ship/Database` (`migrate*` commands, their Actions and Tasks, `SchemaRepository`, `MigrationFile`) and the scheduler stack in `Ship/Console` (`ScheduleRunCommand`, `RunDueScheduledCommandsAction`, `ScheduledCommandRepository`). `src/Command`, `src/Action`, `src/Task` hold the blog's own commands only.
 - **Entity / DTO** - `readonly` value objects. A known field set never travels as an array or `stdClass`.
+- The container caches every class it builds (bound or autowired): one instance per container, no transient mode. The one resolver closure (`CommandRunner` gets `$container->get`) is a deliberate exception to "no locator": commands are built lazily, so `list` needs no database.
 - Collaborators come through the constructor (`private readonly`). A service is never built with `new` or a
-  static call inside a method; a data object is built with `new`. No globals, no static state, no locator.
+  static call inside a method; a data object is built with `new`. No globals, no static state, no locator. Classes
+  never receive or call the container; the entry resolves the Action through it.
 - A Task never calls another Task. Logic two Tasks share goes into a plain class both call, or the Action calls both.
 
 ## SQL
@@ -62,12 +73,29 @@ public/index.php -> Router -> Controller::__invoke -> Action::run -> [Task::run 
   | Category | 3 |
   | Article | 4 |
 
-- Every `WHERE`, `JOIN` and `ORDER BY` is served by an index in `database/schema.sql`.
-- `views` changes only through `UPDATE articles SET views = views + 1 WHERE id = ?`.
-- Home page: one `ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY a.published_at DESC, a.id DESC)` query, grouped
-  in PHP. Ties always break on `id`.
+- Every `WHERE`, `JOIN` and `ORDER BY` is served by an index in `database/migrations/`.
+- `articles.views` has no index and changes only through `UPDATE articles SET views = views + 1 WHERE id = ?`.
+  `article_category.views` is a derived copy written only by the `category-views:sync` command (every 10 minutes, up
+  to 10 minutes stale) in id-range batches. The category page sorts by views through
+  `idx_article_category_category_views (category_id, views DESC, article_id DESC)`.
+- Scheduler: `bin/console.php schedule:run` (the only scheduling command) -> `ScheduleRunCommand` -> `RunDueScheduledCommandsAction`.
+  The Action claims each scheduled command (`Schedule` of `ScheduledCommand`) through `Ship/Console/ScheduledCommandRepository` and the
+  `scheduled_commands` table (one atomic statement, so a due command is never skipped and never runs twice at once; a failed run is not retried before the next interval),
+  and `ScheduleRunCommand` runs the claimed ones through `CommandRunner`. That second leg re-enters the runner, so the chain depth is counted from each Command, not from the entry. The claim compares whole seconds, so a late tick can push an interval of N minutes to N+1.
+  A manual run is its own command: `category-views:sync` -> `SyncCategoryViewsCommand` -> `SyncCategoryViewsAction`, with no claim.
+- `bin/console.php` and `public/index.php` are entry points and composition roots: they get services from `App\Ship\Container`,
+  print results and hold no SQL. `config/` holds plain arrays only, no code (`commands.php`, `schedule.php`, `paths.php`); `App\Ship\ContainerFactory` reads them and builds the container, reached through `bin/bootstrap.php` (autoload, then the factory, given the project root as `dirname(__DIR__)`). Paths are absolute: a class that needs one takes `App\Ship\Paths` (built by the factory from the root and `config/paths.php`; `resolvePath('config/x.php')`, `getMigrationsDirectory()`), never `..` segments, `dirname(__DIR__, N)` or a global constant. `bin/console.php` requires it; a future `public/index.php` requires it too.
+- Home page: one query grouped in PHP; its shape is settled with EXPLAIN in the home-page step. A `LATERAL` join
+  per category was measured (5 categories, 5000 articles, 6666 links) and does not stop at 3 rows: MySQL read
+  all ~1,333 link rows of the category and sorted them, and `FORCE INDEX` did not help. An untested candidate is
+  a `UNION ALL` of one `ORDER BY ... LIMIT 3` per category built in PHP, still one query. Ordering and ties use
+  `article_category.published_at` and `article_category.article_id`.
+- An article's date lives only on `article_category.published_at`, per link: writers set the same value on every
+  link of an article, and an article with no category has no date.
 - Seeder: one transaction, statements prepared once and reused, fixed `mt_srand` seed.
-- Schema: InnoDB, utf8mb4, foreign keys `ON DELETE CASCADE`, `CREATE TABLE IF NOT EXISTS` in the migrate script.
+- Schema: InnoDB, utf8mb4, foreign keys `ON DELETE CASCADE`; numbered `NNNN_name.sql` and `NNNN_name.down.sql` pairs in
+  `database/migrations/`, tracked with a batch number in `migrations`; one DDL statement per file after 0001;
+  `make console migrate:rollback` undoes the last batch. `migrate:fresh` drops every table found in the configured database (listed from `information_schema`), then migrates again.
 
 ## Dev query panel
 
@@ -77,7 +105,9 @@ which is a null object when `APP_DEBUG=0`. The panel (`debug-bar`) is rendered o
 
 ## Docker and delivery
 
-`make up` (`docker compose up -d --build`), then `make composer`, `make css` and `make migrate`, must give a working site with no manual SQL: nginx (host port from `.env`, root `public/`),
-php-fpm (8.6, `pdo_mysql`, `gd`, Composer, a `node` tool container, run by `make css`, that builds the CSS), mysql 9.7 with a healthcheck.
+`make up` (`docker compose up -d --build`), then `make composer`, `make css` and `make console migrate`, must give a working site with no manual SQL: nginx (host port from `.env`, root `public/`),
+php-fpm (8.6, `pdo_mysql`, `gd`, Composer, a `node` tool container, run by `make css`, that builds the CSS), mysql 9.7 with a healthcheck, and a `scheduler` service (the php image) that runs `php bin/console.php schedule:run` every minute.
+`make db-grant` lets the app user create the throwaway `blogy_test*` databases the tests use (once on an existing
+data dir, automatic on an empty one). `make console schedule:run` runs one scheduler tick, `make console category-views:sync` runs the views sync now. `make console <command> [arguments]` is the one Makefile entry for every console command.
 Credentials, the published port (`APP_PORT`) and the base URL (`APP_URL`, for example `http://blogy.lc`) come
 from `.env`, never committed; `.env.example` ships `APP_DEBUG=1`. No document, agent or test hardcodes a port: read `APP_URL`.

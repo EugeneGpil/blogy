@@ -1,6 +1,6 @@
-# /blogy-ship - applying review findings (steps 4 and 6)
+# /blogy-ship - applying review findings (steps 4, 6 and 9)
 
-Read before launching step 4 and again before step 6. The scopes are in `.claude/ship/review-scopes.md`.
+Read before launching step 4 and again before step 9. The scopes are in `.claude/ship/review-scopes.md`.
 
 If any scope returned **CHANGES REQUESTED**, the findings of all scopes go verbatim into **one** `coder` run
 (fixes conflict, so `coder` must see them together). Put `porto`, `polymorphism` and `data-shape` findings first:
@@ -20,6 +20,9 @@ findings, so it checks they are closed instead of searching the approved code af
 **Limiter:** 2-3 rounds. If the third round only brings new trifles in places nobody changed, stop: close the
 blockers and list the rest as leftovers in the report.
 
-**Step 6 (the second, short `commentator` pass)** covers only what appeared after step 4: tests from `tester`,
-code rewritten in later rounds. Findings in test files go to `tester`, in `src/` to `coder` ("comments only, do
-not touch logic"). If a fix changed an executable line, that part goes back to step 4.
+**Step 9 (the second, short `commentator` pass)** covers only what appeared after the last owner round: tests from
+`tester`, code rewritten in steps 7-8. Findings in test files go to `tester`, in `src/` to `coder` ("comments only, do
+not touch logic"). If a fix changed an executable line, that part goes back to a scoped review.
+
+**Owner fix rounds (step 6)** use the same rules, but the re-run input is the owner's findings plus this round's
+changed files; scopes the fix does not enter are not launched at all.

@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 SASS := node_modules/.bin/sass --style=compressed assets/scss/app.scss public/css/app.css
 
-.PHONY: up down ps logs css css-watch composer migrate seed validate lint test stan cs shell mysql check
+.PHONY: up down ps logs css css-watch composer db-grant console seed validate lint test stan cs shell mysql check
 
 up:
 	$(COMPOSE) up -d --build
@@ -28,8 +28,20 @@ css-watch: node_modules
 composer:
 	$(COMPOSE) exec php composer install
 
-migrate:
-	$(COMPOSE) exec php php bin/migrate.php
+CONSOLE_WORDS := $(filter-out console,$(MAKECMDGOALS))
+
+console:
+	$(COMPOSE) exec php php bin/console.php $(if $(CONSOLE_WORDS),$(foreach word,$(CONSOLE_WORDS),'$(word)'),list)
+
+# `make console migrate` also names `migrate` as a goal; the no-op catch-all lets make accept it.
+# It exists only when `console` is a goal, so a typo in any other target still fails.
+ifneq ($(filter console,$(MAKECMDGOALS)),)
+%:
+	@:
+endif
+
+db-grant:
+	$(COMPOSE) exec db sh /docker-entrypoint-initdb.d/10-grant-test-databases.sh
 
 seed:
 	$(COMPOSE) exec php php bin/seed.php
@@ -38,7 +50,7 @@ validate:
 	$(COMPOSE) exec php composer validate
 
 lint:
-	$(COMPOSE) exec php sh -c "find src bin public -name '*.php' -print0 | xargs -0 -r -n1 php -l"
+	$(COMPOSE) exec php sh -c "find src bin config public -name '*.php' -print0 | xargs -0 -r -n1 php -l"
 
 test:
 	$(COMPOSE) exec php composer test

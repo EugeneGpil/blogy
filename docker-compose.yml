@@ -13,6 +13,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
     volumes:
       - ./docker/mysql/dbdata:/var/lib/mysql
+      - ./docker/mysql/initdb.d:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # $$ keeps Compose from expanding the variable on the host; the container shell does it.
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
@@ -43,6 +44,28 @@ services:
       APP_URL: ${APP_URL}
     volumes:
       - ./:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: docker/php
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      APP_DEBUG: ${APP_DEBUG:-0}
+      APP_URL: ${APP_URL}
+    volumes:
+      - ./:/var/www/html
+    # A failed tick is logged and the loop goes on; the sleep lines the next tick up with the minute.
+    # %-S has no leading zero: the shell would read 08 and 09 as bad octal numbers and the loop would crash.
+    command: sh -c 'while true; do php bin/console.php schedule:run; sleep $$((60 - $$(date +%-S))); done'
     depends_on:
       db:
         condition: service_healthy

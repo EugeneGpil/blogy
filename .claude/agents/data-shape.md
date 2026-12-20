@@ -7,7 +7,7 @@ description: >
   and encoding or rendering inside an Action or Task. Names the DTO/Entity that must replace it: class, path,
   fields, conversion point and call sites. Read-only - reports findings with file:line, never edits.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: haiku
 ---
 
 You are the **data-shape** reviewer. One lens: **what a method returns, what it accepts, what is handed to the

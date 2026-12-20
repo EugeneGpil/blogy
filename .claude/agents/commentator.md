@@ -7,7 +7,7 @@ description: >
   developer reads. Read-only - reports findings with file:line, never edits. In /blogy-ship it runs twice: in
   the parallel review after `coder`, and as a short pass after `tester` over what appeared since.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: haiku
 ---
 
 You are the **commentator** for Blogy. One lens: **comments and docblocks** (PHP, Smarty `{* *}`, SCSS `//`,

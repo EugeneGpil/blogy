@@ -39,7 +39,7 @@ abstract class ServiceTestCase extends TestCase
 
     protected function bindMigrationsDirectory(Container $container, string $directory): void
     {
-        $container->bind(Paths::class, static fn(): Paths => new Paths(dirname($directory), basename($directory)));
+        $container->bind(Paths::class, static fn(): Paths => new Paths(dirname($directory), basename($directory), 'templates', 'var/smarty/compile'));
     }
 
     private function plainContainer(): Container

@@ -9,6 +9,8 @@ final readonly class Paths
     public function __construct(
         private string $root,
         private string $migrationsFolder,
+        private string $templatesFolder,
+        private string $compileFolder,
     ) {
     }
 
@@ -20,6 +22,16 @@ final readonly class Paths
     public function getMigrationsDirectory(): string
     {
         return $this->resolvePath($this->migrationsFolder);
+    }
+
+    public function getTemplatesDirectory(): string
+    {
+        return $this->resolvePath($this->templatesFolder);
+    }
+
+    public function getCompileDirectory(): string
+    {
+        return $this->resolvePath($this->compileFolder);
     }
 
     public function resolvePath(string $relative): string

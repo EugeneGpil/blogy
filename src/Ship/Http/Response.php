@@ -29,13 +29,14 @@ final readonly class Response
         return new self($status, $body, ['Content-Type' => 'text/plain; charset=utf-8', ...$headers]);
     }
 
-    public static function notFound(): self
+    /**
+     * @param int $status
+     * @param string $body
+     * @param array<string, string> $headers
+     * @return self
+     */
+    public static function html(int $status, string $body, array $headers = []): self
     {
-        return self::text(404, 'Not Found');
-    }
-
-    public static function methodNotAllowed(): self
-    {
-        return self::text(405, 'Method Not Allowed', ['Allow' => 'GET, HEAD']);
+        return new self($status, $body, ['Content-Type' => 'text/html; charset=utf-8', ...$headers]);
     }
 }

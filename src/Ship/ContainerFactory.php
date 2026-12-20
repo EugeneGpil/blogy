@@ -13,6 +13,7 @@ use App\Ship\Database\NullQueryLog;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
 use App\Ship\Http\Controller;
+use App\Ship\Http\ErrorPages;
 use App\Ship\Http\Router;
 use LogicException;
 use PDO;
@@ -27,7 +28,9 @@ final class ContainerFactory
     {
         $relativePaths = require "$this->root/config/paths.php";
         $migrationsFolder = $relativePaths['migrations'] ?? throw new LogicException('config/paths.php must define "migrations"');
-        $paths = new Paths($this->root, $migrationsFolder);
+        $templatesFolder = $relativePaths['templates'] ?? throw new LogicException('config/paths.php must define "templates"');
+        $compileFolder = $relativePaths['compile'] ?? throw new LogicException('config/paths.php must define "compile"');
+        $paths = new Paths($this->root, $migrationsFolder, $templatesFolder, $compileFolder);
         $commands = require $paths->resolvePath('config/commands.php');
         $schedule = require $paths->resolvePath('config/schedule.php');
         $routes = require $paths->resolvePath('config/routes.php');
@@ -52,6 +55,7 @@ final class ContainerFactory
         $container->bind(Router::class, static fn(Container $container): Router => new Router(
             $routes,
             static fn(string $class): Controller => $container->get($class),
+            $container->get(ErrorPages::class),
         ));
         $container->bind(Schedule::class, static function () use ($schedule, $commands): Schedule {
             $scheduledCommands = [];

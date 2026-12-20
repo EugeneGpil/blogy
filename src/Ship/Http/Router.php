@@ -13,10 +13,12 @@ final class Router
     /**
      * @param array<string, class-string<Controller>> $routes
      * @param Closure(string): Controller $resolveController
+     * @param ErrorPages $errorPages
      */
     public function __construct(
         private readonly array $routes,
         private readonly Closure $resolveController,
+        private readonly ErrorPages $errorPages,
     ) {
     }
 
@@ -24,11 +26,11 @@ final class Router
     {
         $controllerClass = $this->routes[$request->getPath()] ?? null;
         if ($controllerClass === null) {
-            return Response::notFound();
+            return $this->errorPages->buildNotFound();
         }
 
         if (!in_array($request->getMethod(), self::ALLOWED_METHODS, true)) {
-            return Response::methodNotAllowed();
+            return $this->errorPages->buildMethodNotAllowed(self::ALLOWED_METHODS);
         }
 
         return ($this->resolveController)($controllerClass)($request);

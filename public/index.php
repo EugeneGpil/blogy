@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Ship\Debug;
+use App\Ship\Http\ErrorPages;
 use App\Ship\Http\Request;
 use App\Ship\Http\Response;
 use App\Ship\Http\Router;
@@ -13,8 +13,11 @@ try {
     $response = $container->get(Router::class)->dispatch(Request::fromGlobals());
 } catch (Throwable $exception) {
     error_log((string)$exception);
-    $debugDetail = $container->get(Debug::class)->isEnabled() ? ': ' . $exception->getMessage() : '';
-    $response = Response::text(500, "Server Error$debugDetail");
+    try {
+        $response = $container->get(ErrorPages::class)->buildServerError($exception);
+    } catch (Throwable) {
+        $response = Response::text(500, 'Server Error');
+    }
 }
 
 http_response_code($response->status);

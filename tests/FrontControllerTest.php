@@ -40,7 +40,8 @@ final class FrontControllerTest extends ServiceTestCase
         [$status, $body] = $this->request('GET', '/nope');
 
         $this->assertSame(404, $status);
-        $this->assertSame('Not Found', $body);
+        $this->assertStringContainsString('Page not found', $body);
+        $this->assertStringContainsString('<header', $body, 'the 404 page uses the layout');
     }
 
     #[Test]
@@ -49,15 +50,24 @@ final class FrontControllerTest extends ServiceTestCase
         [$status, $body] = $this->request('GET', '/');
 
         $this->assertSame(200, $status);
-        $this->assertSame('Blogy', $body);
+        $this->assertStringContainsString('<header', $body);
+        $this->assertStringContainsString('<main', $body);
+        $this->assertStringContainsString('<footer', $body);
+        $this->assertStringContainsString('Blogy', $body);
+        $this->assertStringContainsString('href="/css/app.css"', $body);
+        $this->assertStringContainsString('Copyright', $body);
+        $this->assertStringContainsString(date('Y'), $body);
+        $this->assertStringNotContainsString('style=', $body);
     }
 
     #[Test]
     public function it_answers_405_for_post(): void
     {
-        [$status] = $this->request('POST', '/');
+        [$status, $body] = $this->request('POST', '/');
 
         $this->assertSame(405, $status);
+        $this->assertStringContainsString('Method not allowed', $body);
+        $this->assertStringContainsString('<header', $body);
     }
 
     #[Test]
@@ -102,7 +112,7 @@ final class FrontControllerTest extends ServiceTestCase
         [$status, $body] = $this->request('GET', '/?id[]=1&page=1%0A&x=%00');
 
         $this->assertSame(200, $status);
-        $this->assertSame('Blogy', $body);
+        $this->assertStringContainsString('Blogy', $body);
     }
 
     /**

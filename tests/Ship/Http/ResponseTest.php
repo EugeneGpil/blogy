@@ -30,21 +30,21 @@ final class ResponseTest extends TestCase
     }
 
     #[Test]
-    public function it_builds_a_404_not_found(): void
+    public function it_builds_an_html_response_with_the_content_type(): void
     {
-        $response = Response::notFound();
+        $response = Response::html(404, '<p>x</p>');
 
         $this->assertSame(404, $response->status);
-        $this->assertSame('Not Found', $response->body);
+        $this->assertSame('<p>x</p>', $response->body);
+        $this->assertSame('text/html; charset=utf-8', $response->headers['Content-Type']);
     }
 
     #[Test]
-    public function it_builds_a_405_with_the_allow_header(): void
+    public function it_keeps_extra_headers_next_to_the_html_content_type(): void
     {
-        $response = Response::methodNotAllowed();
+        $response = Response::html(405, 'x', ['Allow' => 'GET, HEAD']);
 
-        $this->assertSame(405, $response->status);
-        $this->assertSame('Method Not Allowed', $response->body);
         $this->assertSame('GET, HEAD', $response->headers['Allow']);
+        $this->assertSame('text/html; charset=utf-8', $response->headers['Content-Type']);
     }
 }

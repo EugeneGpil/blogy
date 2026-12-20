@@ -14,7 +14,9 @@ use App\Ship\Paths;
 use App\Ship\Database\NullQueryLog;
 use App\Ship\Database\QueryLog;
 use App\Ship\Database\RecordingQueryLog;
+use App\Ship\Http\ErrorPages;
 use App\Ship\Http\Router;
+use App\Ship\View\View;
 use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\ServiceTestCase;
@@ -57,6 +59,40 @@ final class ContainerFactoryTest extends ServiceTestCase
 
         $this->assertSame($root, $paths->getRoot());
         $this->assertSame("$root/migrations", $paths->getMigrationsDirectory());
+        $this->assertSame("$root/tpl", $paths->getTemplatesDirectory());
+        $this->assertSame("$root/var/compile", $paths->getCompileDirectory());
+    }
+
+    #[Test]
+    public function it_refuses_a_paths_config_without_the_templates_key(): void
+    {
+        $root = $this->temporaryRoot(commands: '[]', schedule: '[]', paths: "['migrations' => 'm', 'compile' => 'c']");
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('config/paths.php must define "templates"');
+        (new ContainerFactory($root))->create();
+    }
+
+    #[Test]
+    public function it_refuses_a_paths_config_without_the_compile_key(): void
+    {
+        $root = $this->temporaryRoot(commands: '[]', schedule: '[]', paths: "['migrations' => 'm', 'templates' => 't']");
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('config/paths.php must define "compile"');
+        (new ContainerFactory($root))->create();
+    }
+
+    #[Test]
+    public function it_builds_the_view_from_the_real_config(): void
+    {
+        $this->assertInstanceOf(View::class, $this->loadContainer()->get(View::class));
+    }
+
+    #[Test]
+    public function it_builds_the_error_pages_from_the_real_config(): void
+    {
+        $this->assertInstanceOf(ErrorPages::class, $this->loadContainer()->get(ErrorPages::class));
     }
 
     #[Test]
@@ -65,7 +101,7 @@ final class ContainerFactoryTest extends ServiceTestCase
         $root = $this->temporaryRoot(commands: '[]', schedule: '[]', paths: '[]');
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessageMatches('/must define "migrations"/');
+        $this->expectExceptionMessage('must define "migrations"');
         (new ContainerFactory($root))->create();
     }
 
@@ -75,7 +111,7 @@ final class ContainerFactoryTest extends ServiceTestCase
         $root = $this->temporaryRoot(commands: '[]', schedule: '[SyncCategoryViewsCommand::class => 10]');
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessageMatches('/SyncCategoryViewsCommand is not registered/');
+        $this->expectExceptionMessage('SyncCategoryViewsCommand is not registered');
         (new ContainerFactory($root))->create()->get(Schedule::class);
     }
 
@@ -181,7 +217,7 @@ final class ContainerFactoryTest extends ServiceTestCase
         }
     }
 
-    private function temporaryRoot(string $commands, string $schedule, string $paths = "['migrations' => 'migrations']", string $routes = '[]'): string
+    private function temporaryRoot(string $commands, string $schedule, string $paths = "['migrations' => 'migrations', 'templates' => 'tpl', 'compile' => 'var/compile']", string $routes = '[]'): string
     {
         $root = sys_get_temp_dir() . '/blogy_root_' . getmypid() . '_' . bin2hex(random_bytes(3));
         mkdir("$root/config", 0777, true);

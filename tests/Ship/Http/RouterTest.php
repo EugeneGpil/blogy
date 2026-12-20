@@ -5,21 +5,23 @@ declare(strict_types=1);
 namespace Tests\Ship\Http;
 
 use App\Ship\Http\Controller;
+use App\Ship\Http\ErrorPages;
 use App\Ship\Http\Request;
 use App\Ship\Http\Response;
 use App\Ship\Http\Router;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\ServiceTestCase;
 
-final class RouterTest extends TestCase
+final class RouterTest extends ServiceTestCase
 {
     /** @var list<string> */
     private array $resolved = [];
 
     protected function setUp(): void
     {
+        parent::setUp();
         $this->resolved = [];
     }
 
@@ -38,7 +40,7 @@ final class RouterTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string}>
+     * @return list<array{0: string}>
      */
     public static function otherMethods(): array
     {
@@ -52,6 +54,9 @@ final class RouterTest extends TestCase
         $response = $this->router()->dispatch(new Request([], 'GET', $path));
 
         $this->assertSame(404, $response->status);
+        $this->assertStringContainsString('Page not found', $response->body);
+        $this->assertStringContainsString('<header', $response->body, 'the 404 page uses the layout');
+        $this->assertStringStartsWith('text/html', $response->headers['Content-Type']);
         $this->assertSame([], $this->resolved, 'no controller is built for an unknown path');
     }
 
@@ -84,6 +89,12 @@ final class RouterTest extends TestCase
     }
 
     #[Test]
+    public function it_answers_head_for_an_unknown_path_with_404(): void
+    {
+        $this->assertSame(404, $this->router()->dispatch(new Request([], 'HEAD', '/nope'))->status);
+    }
+
+    #[Test]
     public function it_resolves_the_controller_once_per_dispatch(): void
     {
         $this->router()->dispatch(new Request([], 'GET', '/'));
@@ -99,6 +110,8 @@ final class RouterTest extends TestCase
 
         $this->assertSame(405, $response->status);
         $this->assertSame('GET, HEAD', $response->headers['Allow']);
+        $this->assertStringContainsString('Method not allowed', $response->body);
+        $this->assertStringContainsString('<header', $response->body, 'the 405 page uses the layout');
         $this->assertSame([], $this->resolved, 'the controller must not be built on a 405');
     }
 
@@ -108,6 +121,7 @@ final class RouterTest extends TestCase
         $router = new Router(
             ['/boom' => ThrowingFixtureController::class],
             static fn(string $class): Controller => new ThrowingFixtureController(),
+            $this->getService(ErrorPages::class),
         );
 
         $this->expectException(RuntimeException::class);
@@ -124,6 +138,7 @@ final class RouterTest extends TestCase
 
                 return new $class();
             },
+            $this->getService(ErrorPages::class),
         );
     }
 }

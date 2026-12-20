@@ -1,0 +1,30 @@
+@use '../breakpoints' as bp;
+
+.error-page {
+    padding-top: var(--gap-large);
+    text-align: center;
+
+    &__status {
+        margin: 0;
+        font-size: var(--text-huge);
+        font-weight: 600;
+        color: var(--color-title);
+
+        @media (min-width: (bp.$md4 + px)) {
+            font-size: var(--text-giant);
+        }
+    }
+
+    &__heading {
+        font-size: var(--text-large);
+    }
+
+    &__detail {
+        color: var(--color-muted);
+        word-break: break-word;
+    }
+
+    &__link {
+        color: var(--color-link);
+    }
+}

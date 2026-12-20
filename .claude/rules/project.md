@@ -25,13 +25,13 @@ All pages are GET; parameters are in the query string, never in the path (`/cate
 | Article | `/article` | `id` (int > 0, required) |
 
 Unknown path -> 404. Bad or missing `id`, or a missing record -> 404. `sort` outside the whitelist -> default.
-`page` < 1 or not a number -> 1; past the last page -> 404. Methods other than GET -> 405.
+`page` < 1 or not a number -> 1; past the last page -> the last page. Methods other than GET and HEAD -> 405 (HEAD is served like GET).
 404 and 500 use the same layout; 500 shows no stack trace unless `APP_DEBUG=1`.
 
 ## The call chain
 
 ```
-public/index.php -> Router -> Controller::__invoke -> Action::run -> [Task::run ->] Repository -> PDO (Database later)
+public/index.php -> Router -> Controller::__invoke -> Action::run -> [Task::run ->] Repository -> Database -> PDO
                                                                    \-> View (Smarty) renders what the Action returned
 bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action::run -> [Task::run ->] Repository
 ```
@@ -49,12 +49,12 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   that ranks and trims). Otherwise the Action calls the repository itself. One public method `run()`. A Task
   is the leaf: it calls a Repository, never another Task or an Action. The chain is never deeper than
   Controller -> Action -> Task. Helpers a Task needs are plain classes with a domain verb, never `run()`.
-- **Repository** - holds all SQL for one table family and runs it only through `Database`. Returns Entities.
-- **Ship** (`src/Ship/`) - shared framework-like infrastructure with no business meaning: `Container`, `ContainerException`,
-  `Database/` (`ConnectionFactory`, the migration tooling, later `Database` and `QueryLog`), later `Router`, `Request`, `View`.
+- **Repository** - holds all SQL for one table family and runs it through `Database` (blog repositories; the Ship migrate and scheduler repositories keep PDO, see Dev query panel). Returns Entities.
+- **Ship** (`src/Ship/`) - shared framework-like infrastructure with no business meaning: `Container`, `ContainerException`, `Debug`,
+  `Database/` (`ConnectionFactory`, the migration tooling, `Database`, `QueryLog`), `Http/` (`Router`, `Request`, `Response`, `Controller`), later `View`.
   It never depends on app code (business Actions, Tasks, Controllers, Repositories, Entities). The console's own tooling is Ship too and keeps the same Command -> Action -> Task -> Repository chain inside Ship: the migrate stack in `Ship/Database` (`migrate*` commands, their Actions and Tasks, `SchemaRepository`, `MigrationFile`) and the scheduler stack in `Ship/Console` (`ScheduleRunCommand`, `RunDueScheduledCommandsAction`, `ScheduledCommandRepository`). `src/Command`, `src/Action`, `src/Task` hold the blog's own commands only.
 - **Entity / DTO** - `readonly` value objects. A known field set never travels as an array or `stdClass`.
-- The container caches every class it builds (bound or autowired): one instance per container, no transient mode. The one resolver closure (`CommandRunner` gets `$container->get`) is a deliberate exception to "no locator": commands are built lazily, so `list` needs no database.
+- The container caches every class it builds (bound or autowired): one instance per container, no transient mode. Two resolver closures (`CommandRunner` and `Router` get `$container->get`) are the deliberate exceptions to "no locator": commands and controllers are built lazily, so `list` needs no database and a request builds only the matched route's controller, its Action and its DB connection.
 - Collaborators come through the constructor (`private readonly`). A service is never built with `new` or a
   static call inside a method; a data object is built with `new`. No globals, no static state, no locator. Classes
   never receive or call the container; the entry resolves the Action through it.
@@ -84,9 +84,14 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   and `ScheduleRunCommand` runs the claimed ones through `CommandRunner`. That second leg re-enters the runner, so the chain depth is counted from each Command, not from the entry. The claim compares whole seconds, so a late tick can push an interval of N minutes to N+1.
   A manual run is its own command: `category-views:sync` -> `SyncCategoryViewsCommand` -> `SyncCategoryViewsAction`, with no claim.
 - `bin/console.php` and `public/index.php` are entry points and composition roots: they get services from `App\Ship\Container`,
-  print results and hold no SQL. `config/` holds plain arrays only, no code (`commands.php`, `schedule.php`, `paths.php`); `App\Ship\ContainerFactory` reads them and builds the container, reached through `bin/bootstrap.php` (autoload, then the factory, given the project root as `dirname(__DIR__)`). Paths are absolute: a class that needs one takes `App\Ship\Paths` (built by the factory from the root and `config/paths.php`; `resolvePath('config/x.php')`, `getMigrationsDirectory()`), never `..` segments, `dirname(__DIR__, N)` or a global constant. `bin/console.php` requires it; a future `public/index.php` requires it too.
+  print results and hold no SQL. `config/` holds plain arrays only, no code (`commands.php`, `schedule.php`, `paths.php`, `routes.php`); `App\Ship\ContainerFactory` reads them and builds the container, reached through `bin/bootstrap.php` (autoload, then the factory, given the project root as `dirname(__DIR__)`). Paths are absolute: a class that needs one takes `App\Ship\Paths` (built by the factory from the root and `config/paths.php`; `resolvePath('config/x.php')`, `getMigrationsDirectory()`), never `..` segments, `dirname(__DIR__, N)` or a global constant. `bin/console.php` and `public/index.php` require it.
 - Home page: one query grouped in PHP; its shape is settled with EXPLAIN in the home-page step. A `LATERAL` join
   per category was measured (5 categories, 5000 articles, 6666 links) and does not stop at 3 rows: MySQL read
+
+
+
+
+  
   all ~1,333 link rows of the category and sorted them, and `FORCE INDEX` did not help. An untested candidate is
   a `UNION ALL` of one `ORDER BY ... LIMIT 3` per category built in PHP, still one query. Ordering and ties use
   `article_category.published_at` and `article_category.article_id`.
@@ -99,7 +104,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 
 ## Dev query panel
 
-`Database` is the only entry for SQL and logs every query (sql, params, ms, rows, caller) into `QueryLog`,
+`Database` is the only SQL entry for blog repositories (the migrate and scheduler tooling in Ship stays on PDO: multi-statement scripts, locks) and logs every query (sql, params, ms, rows, caller) into `QueryLog`,
 which is a null object when `APP_DEBUG=0`. The panel (`debug-bar`) is rendered only when `APP_DEBUG=1`; slow
 (> 10 ms) and duplicate queries are highlighted. All panel output is escaped.
 

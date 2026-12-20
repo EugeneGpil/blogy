@@ -21,7 +21,7 @@ rules they enforce in `.claude/rules/`. Open the rules file for the area you tou
 
 - `declare(strict_types=1)`, PSR-4 `App\` -> `src/`; the only runtime dependency is `smarty/smarty`.
 - Parameters in the query string, never in the path. All pages are GET.
-- Chain: `Controller::__invoke -> Action::run -> [Task::run ->] Repository`; console: `bin/console.php -> CommandRunner -> src/Command/...Command::run(Input) -> Action::run -> [Task::run ->] Repository`. A Task is optional: only for a step an Action cannot hold alone. All SQL in repositories, through `Database`.
+- Chain: `Controller::__invoke -> Action::run -> [Task::run ->] Repository`; console: `bin/console.php -> CommandRunner -> src/Command/...Command::run(Input) -> Action::run -> [Task::run ->] Repository`. A Task is optional: only for a step an Action cannot hold alone. All SQL in repositories; blog repositories go through `Database`, the Ship migrate and scheduler tooling stays on PDO.
 - A known field set is a DTO or Entity, never an array or `stdClass`.
 - Early return, no flag parameters, only positive names and conditions, booleans read as questions.
 - Comments only for a why the code cannot say. English everywhere. ASCII punctuation.

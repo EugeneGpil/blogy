@@ -9,6 +9,11 @@ use App\Ship\Console\CommandRunner;
 use App\Ship\Console\Schedule;
 use App\Ship\Console\ScheduledCommand;
 use App\Ship\Database\ConnectionFactory;
+use App\Ship\Database\NullQueryLog;
+use App\Ship\Database\QueryLog;
+use App\Ship\Database\RecordingQueryLog;
+use App\Ship\Http\Controller;
+use App\Ship\Http\Router;
 use LogicException;
 use PDO;
 
@@ -25,6 +30,12 @@ final class ContainerFactory
         $paths = new Paths($this->root, $migrationsFolder);
         $commands = require $paths->resolvePath('config/commands.php');
         $schedule = require $paths->resolvePath('config/schedule.php');
+        $routes = require $paths->resolvePath('config/routes.php');
+        foreach ($routes as $path => $controllerClass) {
+            if (!is_subclass_of($controllerClass, Controller::class)) {
+                throw new LogicException("route $path: $controllerClass does not implement " . Controller::class);
+            }
+        }
 
         $container = new Container();
         $container->bind(Paths::class, static fn(): Paths => $paths);
@@ -32,6 +43,16 @@ final class ContainerFactory
             PDO::class,
             static fn(Container $container): PDO => $container->get(ConnectionFactory::class)->createFromEnvironment(),
         );
+        $container->bind(
+            QueryLog::class,
+            static fn(Container $container): QueryLog => $container->get(Debug::class)->isEnabled() ? new RecordingQueryLog() : new NullQueryLog(),
+        );
+        // Lazy on purpose: the controller, its Action and Database (which takes the PDO, so the connection
+        // opens at construction) are built only when a route matches; an unknown path touches none of them.
+        $container->bind(Router::class, static fn(Container $container): Router => new Router(
+            $routes,
+            static fn(string $class): Controller => $container->get($class),
+        ));
         $container->bind(Schedule::class, static function () use ($schedule, $commands): Schedule {
             $scheduledCommands = [];
             foreach ($schedule as $commandClass => $everyMinutes) {

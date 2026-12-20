@@ -18,7 +18,7 @@ if [ -f composer.json ]; then
   [ -n "$extra" ] && { echo "== extra runtime dependencies =="; echo "$extra"; hits=1; }
 fi
 
-out=$(grep -rnE "\\\$_(GET|POST|SERVER|REQUEST|COOKIE)\b" src templates 2>/dev/null | grep -v "^src/Http/Request.php")
+out=$(grep -rnE "\\\$_(GET|POST|SERVER|REQUEST|COOKIE)\b" src templates 2>/dev/null | grep -v "^src/Ship/Http/Request.php")
 [ -n "$out" ] && { echo "== superglobals outside Request =="; echo "$out"; hits=1; }
 
 out=$(grep -rnEi "new PDO\(|->(prepare|query|exec)\(" src 2>/dev/null | grep -vE "^src/(Ship/Database|Ship/Console|Repository)/")

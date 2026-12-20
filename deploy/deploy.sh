@@ -4,7 +4,7 @@
 #
 # Server layout under DEPLOY_PATH:
 #   releases/<RELEASE>/   code + vendor + public/css
-#   shared/               .env (create it once by hand), dbdata/, uploads/, var/
+#   shared/               .env (create it once by hand), dbdata/
 #   current -> releases/<RELEASE>
 #
 # shared/.env must set COMPOSE_PROJECT_NAME=blogy: compose runs from a different directory every
@@ -35,7 +35,8 @@ done
 
 scp "$artifact" "$remote:$DEPLOY_PATH/release.tar.gz"
 
-# Quoted heredoc: nothing expands here, the values reach the server as arguments.
+# Quoted heredoc: nothing expands here, the values reach the server as arguments. The script itself is
+# the remote stdin, so every command that reads stdin below gets </dev/null or it would eat the rest of it.
 ssh "$remote" bash -s -- "$DEPLOY_PATH" "$RELEASE" "$HEALTHCHECK_URL" "$keep_releases" <<'REMOTE'
 set -euo pipefail
 deploy_path="$1"; release="$2"; health_url="$3"; keep="$4"
@@ -45,12 +46,12 @@ shared="$deploy_path/shared"
 rollback() {
   echo "Deploy failed, bringing the containers back to the previous release." >&2
   if [ -L "$deploy_path/current" ]; then
-    (cd "$deploy_path/current" && docker compose up -d --no-build)
+    (cd "$deploy_path/current" && docker compose up -d --no-build </dev/null)
   fi
 }
 
 rm -rf "$release_dir"
-mkdir -p "$release_dir" "$shared/dbdata" "$shared/uploads" "$shared/var"
+mkdir -p "$release_dir" "$shared/dbdata"
 tar -xzf "$deploy_path/release.tar.gz" -C "$release_dir"
 rm "$deploy_path/release.tar.gz"
 
@@ -58,14 +59,26 @@ rm "$deploy_path/release.tar.gz"
 ln -sfn "$shared/.env" "$release_dir/.env"
 rm -rf "$release_dir/docker/mysql/dbdata" "$release_dir/public/uploads" "$release_dir/var"
 ln -sfn "$shared/dbdata" "$release_dir/docker/mysql/dbdata"
-ln -sfn "$shared/uploads" "$release_dir/public/uploads"
-ln -sfn "$shared/var" "$release_dir/var"
+
+# The php container mounts the release directory, so a symlink to a host path would dangle inside it.
+# Uploads and var are real directories, copied from the release that is live now.
+previous=""
+if [ -L "$deploy_path/current" ]; then
+  previous="$(readlink -f "$deploy_path/current")"
+fi
+for directory in public/uploads var; do
+  if [ -n "$previous" ] && [ -d "$previous/$directory" ]; then
+    cp -a "$previous/$directory" "$release_dir/$directory"
+  else
+    mkdir -p "$release_dir/$directory"
+  fi
+done
 
 trap rollback ERR
 cd "$release_dir"
-docker compose up -d --no-build db php nginx scheduler
-docker compose exec -T php php bin/console.php migrate
-curl -fsS --max-time 15 -o /dev/null "$health_url"
+docker compose up -d --no-build db php nginx scheduler </dev/null
+docker compose exec -T php php bin/console.php migrate </dev/null
+curl -fsS --max-time 15 -o /dev/null "$health_url" </dev/null
 trap - ERR
 
 ln -sfn "$release_dir" "$deploy_path/current.new"

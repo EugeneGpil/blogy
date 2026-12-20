@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Enum\ArticleSort;
+use App\Factory\ArticleFactory;
+use App\Factory\CategoryFactory;
+use App\Models\ArticleCard;
+use App\Models\ArticleDetail;
+use App\Models\CategoryLatestArticles;
+use App\Ship\Database\Database;
+
+final class ArticleRepository
+{
+    private const int SIMILAR_CANDIDATES_PER_CATEGORY = 200;
+
+    // The dm_*, df_*, mm_*, mf_* aliases are read by ArticleFactory::createImages().
+    private const string IMAGE_COLUMNS = 'dm.path AS dm_path, dm.width AS dm_width, dm.height AS dm_height,
+        df.path AS df_path, df.width AS df_width, df.height AS df_height,
+        mm.path AS mm_path, mm.width AS mm_width, mm.height AS mm_height,
+        mf.path AS mf_path, mf.width AS mf_width, mf.height AS mf_height';
+
+    private const string MODEL_TYPE_ARTICLE = 'article';
+
+    private const string IMAGE_JOINS = "LEFT JOIN images dm ON dm.model_type = '" . self::MODEL_TYPE_ARTICLE . "' AND dm.model_id = a.id AND dm.variant = 'desktop.modern'
+        LEFT JOIN images df ON df.model_type = '" . self::MODEL_TYPE_ARTICLE . "' AND df.model_id = a.id AND df.variant = 'desktop.fallback'
+        LEFT JOIN images mm ON mm.model_type = '" . self::MODEL_TYPE_ARTICLE . "' AND mm.model_id = a.id AND mm.variant = 'mobile.modern'
+        LEFT JOIN images mf ON mf.model_type = '" . self::MODEL_TYPE_ARTICLE . "' AND mf.model_id = a.id AND mf.variant = 'mobile.fallback'";
+
+    public function __construct(
+        private readonly Database $database,
+        private readonly ArticleFactory $articleFactory,
+        private readonly CategoryFactory $categoryFactory,
+    ) {
+    }
+
+    public function incrementViews(int $id): int
+    {
+        return $this->database->execute('UPDATE articles SET views = views + 1 WHERE id = ?', [$id]);
+    }
+
+    public function findById(int $id): ?ArticleDetail
+    {
+        $row = $this->database->fetchOne(
+            'SELECT a.id, a.title, a.announce, a.content, a.views,
+                (SELECT MAX(published_at) FROM article_category WHERE article_id = a.id) AS published_at,
+                ' . self::IMAGE_COLUMNS . '
+            FROM articles a
+            ' . self::IMAGE_JOINS . '
+            WHERE a.id = ?',
+            [$id],
+        );
+        if ($row === null) {
+            return null;
+        }
+
+        return $this->articleFactory->createDetail($row);
+    }
+
+    public function countByCategory(int $categoryId): int
+    {
+        return (int)$this->database->fetchColumn(
+            'SELECT COUNT(*) FROM article_category WHERE category_id = ?',
+            [$categoryId],
+        );
+    }
+
+    /**
+     * @param int $categoryId
+     * @param ArticleSort $sort
+     * @param int $limit
+     * @param int $offset
+     * @return list<ArticleCard>
+     */
+    public function findPageByCategory(int $categoryId, ArticleSort $sort, int $limit, int $offset): array
+    {
+        $rows = $this->database->fetchAll(
+            'SELECT a.id, a.title, a.announce, ac.published_at,
+                ' . self::IMAGE_COLUMNS . '
+            FROM (
+                SELECT ac.article_id
+                FROM article_category ac
+                WHERE ac.category_id = ?
+                ORDER BY ' . $sort->orderBy() . '
+                LIMIT ? OFFSET ?
+            ) p
+            JOIN article_category ac ON ac.category_id = ? AND ac.article_id = p.article_id
+            JOIN articles a ON a.id = p.article_id
+            ' . self::IMAGE_JOINS . '
+            ORDER BY ' . $sort->orderBy(),
+            [$categoryId, $limit, $offset, $categoryId],
+        );
+
+        return array_map($this->articleFactory->createCard(...), $rows);
+    }
+
+    /**
+     * @param int $articleId
+     * @param int $limit
+     * @return list<ArticleCard>
+     */
+    public function findSimilar(int $articleId, int $limit): array
+    {
+        $rows = $this->database->fetchAll(
+            'SELECT a.id, a.title, a.announce, s.published_at,
+                ' . self::IMAGE_COLUMNS . '
+            FROM (
+                SELECT ac.article_id, COUNT(*) AS shared, MAX(ac.published_at) AS published_at
+                FROM article_category src
+                JOIN LATERAL (
+                    SELECT ac.article_id, ac.published_at
+                    FROM article_category ac
+                    WHERE ac.category_id = src.category_id AND ac.article_id <> src.article_id
+                    ORDER BY ac.published_at DESC, ac.article_id DESC
+                    LIMIT ?
+                ) ac
+                WHERE src.article_id = ?
+                GROUP BY ac.article_id
+                ORDER BY shared DESC, published_at DESC, ac.article_id DESC
+                LIMIT ?
+            ) s
+            JOIN articles a ON a.id = s.article_id
+            ' . self::IMAGE_JOINS . '
+            ORDER BY s.shared DESC, s.published_at DESC, s.article_id DESC',
+            [self::SIMILAR_CANDIDATES_PER_CATEGORY, $articleId, $limit],
+        );
+
+        return array_map($this->articleFactory->createCard(...), $rows);
+    }
+
+    /**
+     * @param int $perCategory
+     * @return list<CategoryLatestArticles>
+     */
+    public function findLatestPerCategory(int $perCategory): array
+    {
+        $rows = $this->database->fetchAll(
+            'SELECT c.id AS category_id, c.name AS category_name, c.slug AS category_slug,
+                c.description AS category_description,
+                a.id, a.title, a.announce, r.published_at,
+                ' . self::IMAGE_COLUMNS . '
+            FROM (
+                SELECT category_id, article_id, published_at,
+                    ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY published_at DESC, article_id DESC) AS rn
+                FROM article_category
+            ) r
+            JOIN categories c ON c.id = r.category_id
+            JOIN articles a ON a.id = r.article_id
+            ' . self::IMAGE_JOINS . '
+            WHERE r.rn <= ?
+            ORDER BY c.id, r.rn',
+            [$perCategory],
+        );
+
+        $groups = [];
+        $cards = [];
+        foreach ($rows as $row) {
+            $categoryId = (int)$row['category_id'];
+            $groups[$categoryId] ??= $this->categoryFactory->create(
+                $categoryId,
+                (string)$row['category_name'],
+                (string)$row['category_slug'],
+                (string)$row['category_description'],
+            );
+            $cards[$categoryId][] = $this->articleFactory->createCard($row);
+        }
+
+        $result = [];
+        foreach ($groups as $categoryId => $category) {
+            $result[] = new CategoryLatestArticles($category, $cards[$categoryId]);
+        }
+
+        return $result;
+    }
+}

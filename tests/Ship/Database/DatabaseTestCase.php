@@ -317,6 +317,29 @@ abstract class DatabaseTestCase extends ServiceTestCase
         return (int)$this->pdo()->lastInsertId();
     }
 
+    protected function insertArticleWith(string $title, string $announce, string $content, int $views): int
+    {
+        $this->runQuery('INSERT INTO articles (title, announce, content, views) VALUES (?, ?, ?, ?)', [$title, $announce, $content, $views]);
+
+        return (int)$this->pdo()->lastInsertId();
+    }
+
+    protected function linkArticle(int $articleId, int $categoryId, string $publishedAt, int $views = 0): void
+    {
+        $this->runQuery(
+            'INSERT INTO article_category (article_id, category_id, published_at, views) VALUES (?, ?, ?, ?)',
+            [$articleId, $categoryId, $publishedAt, $views],
+        );
+    }
+
+    protected function insertArticleImage(int $articleId, string $variant, string $path, int $width, int $height): void
+    {
+        $this->runQuery(
+            "INSERT INTO images (model_type, model_id, variant, path, width, height) VALUES ('article', ?, ?, ?, ?, ?)",
+            [$articleId, $variant, $path, $width, $height],
+        );
+    }
+
     protected function countRows(string $table): int
     {
         return (int)$this->fetchValue("SELECT COUNT(*) FROM `$table`");

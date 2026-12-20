@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Repository;
+
+use App\Models\Category;
+use App\Repository\CategoryRepository;
+use App\Ship\Database\QueryLog;
+use App\Ship\Database\RecordingQueryLog;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Ship\Database\DatabaseTestCase;
+
+final class CategoryRepositoryTest extends DatabaseTestCase
+{
+    private CategoryRepository $repository;
+    private RecordingQueryLog $log;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->migrateOk();
+        $this->log = new RecordingQueryLog();
+        $container = $this->container();
+        $container->bind(QueryLog::class, fn(): QueryLog => $this->log);
+        $this->repository = $container->get(CategoryRepository::class);
+    }
+
+    #[Test]
+    public function it_finds_a_category_with_all_fields(): void
+    {
+        $id = $this->insertCategory('PHP', 'php-slug');
+
+        $category = $this->repository->findById($id);
+
+        $this->assertEquals(new Category($id, 'PHP', 'php-slug', 'About PHP'), $category);
+    }
+
+    #[Test]
+    public function it_finds_nothing_for_a_missing_category(): void
+    {
+        $this->insertCategory('PHP');
+
+        $this->assertNull($this->repository->findById(9999));
+    }
+
+    #[Test]
+    public function it_finds_nothing_for_id_zero(): void
+    {
+        $this->insertCategory('PHP');
+
+        $this->assertNull($this->repository->findById(0));
+    }
+
+    #[Test]
+    public function it_finds_categories_of_an_article_ordered_by_name(): void
+    {
+        $zeta = $this->insertCategory('Zeta');
+        $alpha = $this->insertCategory('Alpha');
+        $mid = $this->insertCategory('Mid');
+        $unlinked = $this->insertCategory('Unlinked');
+        $article = $this->insertArticle();
+        foreach ([$zeta, $alpha, $mid] as $categoryId) {
+            $this->linkArticle($article, $categoryId, '2024-01-01 00:00:00');
+        }
+
+        $categories = $this->repository->findByArticleId($article);
+
+        $this->assertSame([$alpha, $mid, $zeta], array_map(static fn(Category $c): int => $c->id, $categories));
+        $this->assertNotContains($unlinked, array_map(static fn(Category $c): int => $c->id, $categories));
+        $this->assertEquals(new Category($alpha, 'Alpha', 'alpha', 'About Alpha'), $categories[0]);
+    }
+
+    #[Test]
+    public function it_excludes_categories_linked_only_to_other_articles(): void
+    {
+        $mine = $this->insertCategory('Mine');
+        $theirs = $this->insertCategory('Theirs');
+        $article = $this->insertArticle();
+        $other = $this->insertArticle();
+        $this->linkArticle($article, $mine, '2024-01-01 00:00:00');
+        $this->linkArticle($other, $theirs, '2024-01-01 00:00:00');
+
+        $categories = $this->repository->findByArticleId($article);
+
+        $this->assertSame([$mine], array_map(static fn(Category $c): int => $c->id, $categories));
+    }
+
+    #[Test]
+    public function it_returns_an_empty_list_for_an_article_without_links(): void
+    {
+        $this->insertCategory('PHP');
+        $article = $this->insertArticle();
+
+        $this->assertSame([], $this->repository->findByArticleId($article));
+    }
+
+    #[Test]
+    public function it_returns_an_empty_list_for_a_missing_article(): void
+    {
+        $this->assertSame([], $this->repository->findByArticleId(9999));
+    }
+
+    #[Test]
+    public function it_issues_one_statement_per_method(): void
+    {
+        $id = $this->insertCategory('PHP');
+        $article = $this->insertArticle();
+        $this->linkArticle($article, $id, '2024-01-01 00:00:00');
+
+        $this->repository->findById($id);
+        $this->assertCount(1, $this->log->entries());
+
+        $this->repository->findByArticleId($article);
+        $this->assertCount(2, $this->log->entries());
+    }
+}

@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Factory\CategoryFactory;
+use App\Models\Category;
+use App\Ship\Database\Database;
+
+final class CategoryRepository
+{
+    public function __construct(
+        private readonly Database $database,
+        private readonly CategoryFactory $categoryFactory,
+    ) {
+    }
+
+    public function findById(int $id): ?Category
+    {
+        $row = $this->database->fetchOne(
+            'SELECT id, name, slug, description FROM categories WHERE id = ?',
+            [$id],
+        );
+        if ($row === null) {
+            return null;
+        }
+
+        return $this->buildCategory($row);
+    }
+
+    /**
+     * @param int $articleId
+     * @return list<Category>
+     */
+    public function findByArticleId(int $articleId): array
+    {
+        $rows = $this->database->fetchAll(
+            'SELECT c.id, c.name, c.slug, c.description
+            FROM article_category ac
+            JOIN categories c ON c.id = ac.category_id
+            WHERE ac.article_id = ?
+            ORDER BY c.name, c.id',
+            [$articleId],
+        );
+
+        return array_map($this->buildCategory(...), $rows);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function buildCategory(array $row): Category
+    {
+        return $this->categoryFactory->create(
+            (int)$row['id'],
+            (string)$row['name'],
+            (string)$row['slug'],
+            (string)$row['description'],
+        );
+    }
+}

@@ -50,6 +50,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   is the leaf: it calls a Repository, never another Task or an Action. The chain is never deeper than
   Controller -> Action -> Task. Helpers a Task needs are plain classes with a domain verb, never `run()`.
 - **Repository** - holds all SQL for one table family and runs it through `Database` (blog repositories; the Ship migrate and scheduler repositories keep PDO, see Dev query panel). Returns Entities.
+- **Factory** - a plain class in `src/Factory` that builds a Model from row values or plain scalars. Called only by repositories; no SQL, no state, one domain verb per method (`create...`); constructor-injected like any collaborator.
 - **Ship** (`src/Ship/`) - shared framework-like infrastructure with no business meaning: `Container`, `ContainerException`, `Debug`,
   `Database/` (`ConnectionFactory`, the migration tooling, `Database`, `QueryLog`), `Http/` (`Router`, `Request`, `Response`, `Controller`), later `View`.
   It never depends on app code (business Actions, Tasks, Controllers, Repositories, Entities). The console's own tooling is Ship too and keeps the same Command -> Action -> Task -> Repository chain inside Ship: the migrate stack in `Ship/Database` (`migrate*` commands, their Actions and Tasks, `SchemaRepository`, `MigrationFile`) and the scheduler stack in `Ship/Console` (`ScheduleRunCommand`, `RunDueScheduledCommandsAction`, `ScheduledCommandRepository`). `src/Command`, `src/Action`, `src/Task` hold the blog's own commands only.

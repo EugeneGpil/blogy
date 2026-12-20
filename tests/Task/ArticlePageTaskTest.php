@@ -177,6 +177,29 @@ final class ArticlePageTaskTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function it_lists_all_categories_but_finds_similar_articles_through_the_first_ten_by_name(): void
+    {
+        $subject = $this->insertArticle('Subject');
+        $categories = [];
+        for ($i = 1; $i <= 12; $i++) {
+            $categories[$i] = $this->insertCategory(sprintf('Cat %02d', $i));
+            $this->linkAll($subject, [$categories[$i]], '2024-01-01 00:00:00');
+        }
+        $viaTenth = $this->insertArticle('Via tenth');
+        $this->linkAll($viaTenth, [$categories[10]], '2024-02-01 00:00:00');
+        $viaEleventh = $this->insertArticle('Via eleventh');
+        $this->linkAll($viaEleventh, [$categories[11]], '2024-03-01 00:00:00');
+        $viaTwelfth = $this->insertArticle('Via twelfth');
+        $this->linkAll($viaTwelfth, [$categories[12]], '2024-04-01 00:00:00');
+
+        $page = $this->task->run($this->readArticleSlug($subject));
+
+        $this->assertNotNull($page);
+        $this->assertCount(12, $page->categories);
+        $this->assertSame([$viaTenth], $this->ids($page->similar));
+    }
+
+    #[Test]
     public function it_runs_three_queries_for_a_categorised_article(): void
     {
         $category = $this->insertCategory('One');

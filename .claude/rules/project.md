@@ -93,6 +93,8 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   Each branch reads exactly 4 rows of `idx_article_category_category_published`. Measured (with 3 rows per branch) on 5 categories, 5000
   articles and 6666 links: a `ROW_NUMBER` window ~10.7 ms, a `LATERAL` join ~2.1 ms (it read all ~1,333 link rows of
   the category and sorted them; `FORCE INDEX` did not help), the `UNION ALL` ~0.2 ms.
+- Article similar, same finding. Measured with EXPLAIN ANALYZE on a throwaway database (one category of 2,000,000 links plus two of 1,000, the article in all three): the `LATERAL` query ~620 ms (it read ~667k rows per loop and sorted them despite `LIMIT 200`), the `UNION ALL` branches ~1 ms (200 rows per branch).
+- `ArticleRepository::findSimilar` builds one `UNION ALL` branch per article category (the first 10 by name, from the categories `ArticlePageTask` already loaded), each with its own `ORDER BY published_at DESC, article_id DESC LIMIT 200` excluding the article; ceiling 10 x 200 rows. Trade-off: only the newest 200 other articles per category are candidates, so an older article sharing several categories can be missed, and only the first 10 categories count.
 - An article's date lives only on `article_category.published_at`, per link: writers set the same value on every
   link of an article, and an article with no category has no date.
 - Seeder (`db:seed`, `make seed` / `make seed-fresh`): one transaction, statements prepared once and reused, fixed `Mt19937` seed (`--seed`, default 42). Images are drawn before the transaction. `src/Seed/` holds its plain helpers (`LoremGenerator`, `ArticleImageDrawer`, `ArticleImageFiles`), never `run()`.

@@ -11,6 +11,7 @@ use App\Repository\CategoryRepository;
 final class ArticlePageTask
 {
     private const int SIMILAR_COUNT = 3;
+    private const int SIMILAR_MAX_CATEGORIES = 10;
 
     public function __construct(
         private readonly ArticleRepository $articleRepository,
@@ -33,7 +34,11 @@ final class ArticlePageTask
         return new ArticlePage(
             $article,
             $categories,
-            $this->articleRepository->findSimilar($article->id, self::SIMILAR_COUNT),
+            $this->articleRepository->findSimilar(
+                $article->id,
+                array_slice($categories, 0, self::SIMILAR_MAX_CATEGORIES),
+                self::SIMILAR_COUNT,
+            ),
         );
     }
 }

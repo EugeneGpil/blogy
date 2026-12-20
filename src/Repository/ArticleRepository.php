@@ -104,33 +104,46 @@ final class ArticleRepository
 
     /**
      * @param int $articleId
+     * @param list<Category> $categories
      * @param int $limit
      * @return list<ArticleCard>
      */
-    public function findSimilar(int $articleId, int $limit): array
+    public function findSimilar(int $articleId, array $categories, int $limit): array
     {
+        if ($categories === []) {
+            return [];
+        }
+
+        // One LIMIT per category branch: the database must never read or sort a whole large category.
+        $branch = '(SELECT article_id, published_at
+            FROM article_category
+            WHERE category_id = ? AND article_id <> ?
+            ORDER BY published_at DESC, article_id DESC
+            LIMIT ?)';
+        $params = [];
+        foreach ($categories as $category) {
+            $params[] = $category->id;
+            $params[] = $articleId;
+            $params[] = self::SIMILAR_CANDIDATES_PER_CATEGORY;
+        }
+        $params[] = $limit;
+
         $rows = $this->database->fetchAll(
             'SELECT a.id, a.slug, a.title, a.announce, s.published_at,
                 ' . self::IMAGE_COLUMNS . '
             FROM (
-                SELECT ac.article_id, COUNT(*) AS shared, MAX(ac.published_at) AS published_at
-                FROM article_category src
-                JOIN LATERAL (
-                    SELECT ac.article_id, ac.published_at
-                    FROM article_category ac
-                    WHERE ac.category_id = src.category_id AND ac.article_id <> src.article_id
-                    ORDER BY ac.published_at DESC, ac.article_id DESC
-                    LIMIT ?
-                ) ac
-                WHERE src.article_id = ?
-                GROUP BY ac.article_id
-                ORDER BY shared DESC, published_at DESC, ac.article_id DESC
+                SELECT r.article_id, COUNT(*) AS shared, MAX(r.published_at) AS published_at
+                FROM (
+                    ' . implode(' UNION ALL ', array_fill(0, count($categories), $branch)) . '
+                ) r
+                GROUP BY r.article_id
+                ORDER BY shared DESC, published_at DESC, r.article_id DESC
                 LIMIT ?
             ) s
             JOIN articles a ON a.id = s.article_id
             ' . self::IMAGE_JOINS . '
             ORDER BY s.shared DESC, s.published_at DESC, s.article_id DESC',
-            [self::SIMILAR_CANDIDATES_PER_CATEGORY, $articleId, $limit],
+            $params,
         );
 
         return array_map($this->articleFactory->createCard(...), $rows);

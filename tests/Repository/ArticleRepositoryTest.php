@@ -7,6 +7,7 @@ namespace Tests\Repository;
 use App\Enum\ArticleSort;
 use App\Enum\SortDirection;
 use App\Models\ArticleCard;
+use App\Models\Category;
 use App\Models\CategoryLatestArticles;
 use App\Models\ImageFile;
 use App\Repository\ArticleRepository;
@@ -351,7 +352,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($two, $c2, '2023-01-01 00:00:00');
         $this->linkArticle($this->insertArticle('unrelated'), $c3, '2025-01-01 00:00:00');
 
-        $cards = $this->repository->findSimilar($source, 10);
+        $cards = $this->repository->findSimilar($source, $this->categoriesOf($source), 10);
 
         $this->assertSame([$two, $oneNewHigh, $oneNewLow, $oneOld], $this->ids($cards));
     }
@@ -382,8 +383,8 @@ final class ArticleRepositoryTest extends DatabaseTestCase
             $this->linkArticle($five, $category, '2019-01-01 00:00:00');
         }
 
-        $this->assertSame([$five, $three, $twoNew], $this->ids($this->repository->findSimilar($source, 3)));
-        $this->assertSame([$five, $three, $twoNew, $twoOld], $this->ids($this->repository->findSimilar($source, 10)));
+        $this->assertSame([$five, $three, $twoNew], $this->ids($this->repository->findSimilar($source, $this->categoriesOf($source), 3)));
+        $this->assertSame([$five, $three, $twoNew, $twoOld], $this->ids($this->repository->findSimilar($source, $this->categoriesOf($source), 10)));
     }
 
     #[Test]
@@ -397,7 +398,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($source, $lonely, '2024-01-01 00:00:00');
         $this->linkArticle($other, $shared, '2024-01-02 00:00:00');
 
-        $this->assertSame([$other], $this->ids($this->repository->findSimilar($source, 3)));
+        $this->assertSame([$other], $this->ids($this->repository->findSimilar($source, $this->categoriesOf($source), 3)));
     }
 
     #[Test]
@@ -427,7 +428,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($twin, $c1, '2024-01-02 00:00:00');
         $this->linkArticle($twin, $c2, '2024-01-02 00:00:00');
 
-        $cards = $this->repository->findSimilar($source, 10);
+        $cards = $this->repository->findSimilar($source, $this->categoriesOf($source), 10);
 
         $this->assertSame([$twin], $this->ids($cards));
     }
@@ -442,7 +443,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
             $this->linkArticle($this->insertArticle("S$i"), $category, sprintf('2024-02-%02d 00:00:00', $i));
         }
 
-        $this->assertCount(3, $this->repository->findSimilar($source, 3));
+        $this->assertCount(3, $this->repository->findSimilar($source, $this->categoriesOf($source), 3));
     }
 
     #[Test]
@@ -455,7 +456,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($source, $c1, '2024-01-01 00:00:00');
         $this->linkArticle($other, $c2, '2024-01-01 00:00:00');
 
-        $this->assertSame([], $this->repository->findSimilar($source, 10));
+        $this->assertSame([], $this->repository->findSimilar($source, $this->categoriesOf($source), 10));
     }
 
     #[Test]
@@ -465,7 +466,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $source = $this->insertArticle();
         $this->linkArticle($this->insertArticle(), $category, '2024-01-01 00:00:00');
 
-        $this->assertSame([], $this->repository->findSimilar($source, 10));
+        $this->assertSame([], $this->repository->findSimilar($source, $this->categoriesOf($source), 10));
     }
 
     #[Test]
@@ -478,7 +479,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($similar, $category, '2024-04-05 06:07:08');
         $this->insertArticleImage($similar, 'desktop.fallback', '/uploads/d.jpg', 800, 500);
 
-        $cards = $this->repository->findSimilar($source, 5);
+        $cards = $this->repository->findSimilar($source, $this->categoriesOf($source), 5);
 
         $this->assertCount(1, $cards);
         $this->assertSame('Similar', $cards[0]->title);
@@ -614,13 +615,14 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $this->linkArticle($other, $category, '2024-01-02 00:00:00');
 
         $categories = $this->container()->get(CategoryRepository::class)->findWithArticles(self::CATEGORY_LIMIT);
+        $own = $this->categoriesOf($id);
         $calls = [
             fn() => $this->repository->incrementViews($id),
             fn() => $this->repository->findBySlug($this->readArticleSlug($id)),
             fn() => $this->repository->countByCategory($category),
             fn() => $this->repository->findPageByCategory($category, ArticleSort::Date, SortDirection::Desc, 9, 0),
             fn() => $this->repository->findPageByCategory($category, ArticleSort::Views, SortDirection::Desc, 9, 0),
-            fn() => $this->repository->findSimilar($id, 3),
+            fn() => $this->repository->findSimilar($id, $own, 3),
             fn() => $this->repository->findLatestByCategories($categories, 3),
         ];
 
@@ -753,7 +755,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
             $this->fetchRows('SELECT article_id FROM article_category WHERE article_id <> ? ORDER BY published_at DESC, article_id DESC', [$source]),
         );
 
-        $cards = $this->repository->findSimilar($source, 300);
+        $cards = $this->repository->findSimilar($source, $this->categoriesOf($source), 300);
 
         $this->assertSame(array_slice($newestFirst, 0, 200), $this->ids($cards));
     }
@@ -779,7 +781,7 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         $old = $this->insertArticle('old-small');
         $this->linkArticle($old, $small, '2000-01-01 00:00:00');
 
-        $ids = $this->ids($this->repository->findSimilar($source, 300));
+        $ids = $this->ids($this->repository->findSimilar($source, $this->categoriesOf($source), 300));
 
         $this->assertContains($old, $ids);
         $this->assertCount(201, $ids);
@@ -948,6 +950,112 @@ final class ArticleRepositoryTest extends DatabaseTestCase
         }
 
         $this->assertCount($before, $this->log->entries());
+    }
+
+    #[Test]
+    public function it_issues_no_statement_for_an_empty_category_list(): void
+    {
+        $category = $this->insertCategory('PHP');
+        $this->linkArticle($this->insertArticle(), $category, '2024-01-01 00:00:00');
+        $before = count($this->log->entries());
+
+        $this->assertSame([], $this->repository->findSimilar(1, [], 3));
+        $this->assertCount($before, $this->log->entries());
+    }
+
+    #[Test]
+    public function it_searches_only_the_given_categories(): void
+    {
+        $c1 = $this->insertCategory('C1');
+        $c2 = $this->insertCategory('C2');
+        $source = $this->insertArticle('source');
+        $inFirst = $this->insertArticle('in-first');
+        $inSecond = $this->insertArticle('in-second');
+        $this->linkArticle($source, $c1, '2024-01-01 00:00:00');
+        $this->linkArticle($source, $c2, '2024-01-01 00:00:00');
+        $this->linkArticle($inFirst, $c1, '2024-01-02 00:00:00');
+        $this->linkArticle($inSecond, $c2, '2024-01-03 00:00:00');
+        $onlyFirst = array_values(array_filter(
+            $this->categoriesOf($source),
+            static fn(Category $category): bool => $category->id === $c1,
+        ));
+
+        $ids = $this->ids($this->repository->findSimilar($source, $onlyFirst, 10));
+
+        $this->assertSame([$inFirst], $ids);
+    }
+
+    #[Test]
+    public function it_returns_nothing_for_a_zero_limit(): void
+    {
+        $category = $this->insertCategory('C');
+        $source = $this->insertArticle();
+        $this->linkArticle($source, $category, '2024-01-01 00:00:00');
+        $this->linkArticle($this->insertArticle(), $category, '2024-01-02 00:00:00');
+
+        $this->assertSame([], $this->repository->findSimilar($source, $this->categoriesOf($source), 0));
+    }
+
+    #[Test]
+    public function it_breaks_a_tie_on_shared_count_and_date_by_the_higher_id(): void
+    {
+        $c1 = $this->insertCategory('C1');
+        $c2 = $this->insertCategory('C2');
+        $source = $this->insertArticle();
+        $low = $this->insertArticle();
+        $high = $this->insertArticle();
+        $this->linkArticle($source, $c1, '2024-01-01 00:00:00');
+        $this->linkArticle($source, $c2, '2024-01-01 00:00:00');
+        foreach ([$low, $high] as $id) {
+            $this->linkArticle($id, $c1, '2024-05-05 00:00:00');
+            $this->linkArticle($id, $c2, '2024-05-05 00:00:00');
+        }
+
+        $this->assertSame([$high, $low], $this->ids($this->repository->findSimilar($source, $this->categoriesOf($source), 10)));
+    }
+
+    #[Test]
+    public function it_counts_a_shared_category_only_inside_its_200_newest_candidates(): void
+    {
+        $big = $this->insertCategory('Big');
+        $small = $this->insertCategory('Small');
+        $source = $this->insertArticle('source');
+        $this->linkArticle($source, $big, '2030-01-01 00:00:00');
+        $this->linkArticle($source, $small, '2030-01-01 00:00:00');
+        $this->bulkLink($big, 250);
+        $outsideCap = (int)$this->fetchValue("SELECT id FROM articles WHERE title = 'bulk-1'");
+        $insideCap = (int)$this->fetchValue("SELECT id FROM articles WHERE title = 'bulk-250'");
+        $this->linkArticle($outsideCap, $small, '2031-01-01 00:00:00');
+        $this->linkArticle($insideCap, $small, '2024-01-01 00:00:00');
+
+        $ids = $this->ids($this->repository->findSimilar($source, $this->categoriesOf($source), 300));
+
+        $this->assertSame($insideCap, $ids[0], 'shares both categories');
+        $this->assertContains($outsideCap, $ids);
+        $this->assertSame(1, count(array_keys($ids, $outsideCap, true)), 'listed once');
+        $this->assertGreaterThan(array_search($insideCap, $ids, true), array_search($outsideCap, $ids, true), 'shares only Small');
+    }
+
+    private function bulkLink(int $category, int $count): void
+    {
+        $this->runQuery(
+            "INSERT INTO articles (title, slug, announce, content)
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count)
+            SELECT CONCAT('bulk-', i), CONCAT('bulk-', i), 'a', 'c' FROM n",
+        );
+        $this->runQuery(
+            "INSERT INTO article_category (article_id, category_id, published_at, views)
+            SELECT id, ?, TIMESTAMP('2024-01-01 00:00:00') + INTERVAL id SECOND, 0 FROM articles WHERE title LIKE 'bulk-%'",
+            [$category],
+        );
+    }
+
+    /**
+     * @return list<Category>
+     */
+    private function categoriesOf(int $articleId): array
+    {
+        return $this->container()->get(CategoryRepository::class)->findByArticleId($articleId);
     }
 
     private function storedViews(int $id): int

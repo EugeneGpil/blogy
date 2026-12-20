@@ -30,7 +30,14 @@ final class ContainerFactory
         $migrationsFolder = $relativePaths['migrations'] ?? throw new LogicException('config/paths.php must define "migrations"');
         $templatesFolder = $relativePaths['templates'] ?? throw new LogicException('config/paths.php must define "templates"');
         $compileFolder = $relativePaths['compile'] ?? throw new LogicException('config/paths.php must define "compile"');
-        $paths = new Paths($this->root, $migrationsFolder, $templatesFolder, $compileFolder);
+        $uploadsFolder = $relativePaths['uploads'] ?? throw new LogicException('config/paths.php must define "uploads"');
+        $paths = new Paths(
+            root: $this->root,
+            migrationsFolder: $migrationsFolder,
+            templatesFolder: $templatesFolder,
+            compileFolder: $compileFolder,
+            uploadsFolder: $uploadsFolder,
+        );
         $commands = require $paths->resolvePath('config/commands.php');
         $schedule = require $paths->resolvePath('config/schedule.php');
         $routes = require $paths->resolvePath('config/routes.php');
@@ -54,7 +61,7 @@ final class ContainerFactory
         // opens at construction) are built only when a route matches; an unknown path touches none of them.
         $container->bind(Router::class, static fn(Container $container): Router => new Router(
             $routes,
-            /** @param class-string<Controller> $class */
+            /** @param class-string<Controller> $class @return Controller */
             static fn(string $class): Controller => $container->get($class),
             $container->get(ErrorPages::class),
         ));
@@ -73,11 +80,16 @@ final class ContainerFactory
         $container->bind(CommandRunner::class, static function (Container $container) use ($commands): CommandRunner {
             // Lazy on purpose: building every command up front would open a DB connection even for `list`.
             $runner = new CommandRunner(
-                /** @param class-string<Command> $class */
+                /** @param class-string<Command> $class @return Command */
                 static fn(string $class): Command => $container->get($class),
             );
             foreach ($commands as $commandClass => $description) {
-                $runner->register(constant("$commandClass::NAME"), $commandClass, $description);
+                $runner->register(
+                    constant("$commandClass::NAME"),
+                    $commandClass,
+                    $description,
+                    constant("$commandClass::ARGUMENTS"),
+                );
             }
 
             return $runner;

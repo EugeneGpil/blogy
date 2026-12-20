@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Ship\Http;
 
-use App\Ship\Debug;
 use App\Ship\Http\ErrorPages;
-use App\Ship\Paths;
-use App\Ship\View\View;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\ServiceTestCase;
@@ -105,9 +102,9 @@ final class ErrorPagesTest extends ServiceTestCase
         putenv('APP_DEBUG=0');
         $fixtures = dirname(__DIR__) . '/View/Fixture/templates';
         $compile = sys_get_temp_dir() . '/blogy_errpages_' . getmypid() . '_' . bin2hex(random_bytes(3));
-        $paths = new Paths('/', 'migrations', ltrim($fixtures, '/'), ltrim($compile, '/'));
+        $container = $this->newContainerWithTemplates($fixtures, $compile);
 
-        $response = (new ErrorPages(new View($paths), new Debug()))->buildServerError(new RuntimeException('x'));
+        $response = $container->get(ErrorPages::class)->buildServerError(new RuntimeException('x'));
 
         $this->assertSame(500, $response->status);
         $this->assertSame('Server Error', $response->body);

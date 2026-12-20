@@ -20,13 +20,13 @@ creates the tables. `make db-grant` lets the app user create the throwaway datab
 existing data directory, automatic on an empty one). The `scheduler` container runs `php bin/console.php schedule:run` every
 minute; `make console schedule:run` runs one tick and `make console category-views:sync` runs the category views sync right away.
 Until `make composer` and `make console migrate` have run, the scheduler logs one error a minute.
-Seed with `make seed` once `bin/seed.php` exists.
+Seed with `make seed` (refuses a database that already has content) or `make seed-fresh` (clears categories, articles and images first).
 
 ## Console
 
 Every command line task goes through one entry: `php bin/console.php <command> [arguments]`.
 `php bin/console.php list` prints the commands: `migrate`, `migrate:fresh`, `migrate:rollback`,
-`category-views:sync` and `schedule:run`.
+`category-views:sync`, `db:seed` and `schedule:run`.
 
 `make console <command> [arguments]` runs the same entry in the php container; `make console` alone lists the commands.
 - Arguments that start with `-` can follow `--` (`make console -- --option`), but a word that contains `=` is read
@@ -34,7 +34,12 @@ Every command line task goes through one entry: `php bin/console.php <command> [
 - A word that is also a Makefile target (`up`, `seed`, `test`, `check`, `css`, `down`, ...) runs that target as well;
   call `php bin/console.php ...` directly then.
 
-The runner rejects a wrong number of arguments with a usage line and exit code 1. A command is a class in
+`db:seed [--categories=N] [--articles=N] [--seed=N] [--fresh]` generates categories (2 to 50, default 5), articles
+(1 to 5000, default 60) and four images per article (JPEG and WebP, desktop and mobile) under `public/uploads/articles/`.
+The same `--seed` (default 42) gives the same content. `make console` drops words like `--seed=7`, so pass options with
+`docker compose exec php php bin/console.php db:seed --articles=200 --fresh`.
+
+The runner rejects a wrong number of arguments (optional `[...]` placeholders may be left out) with a usage line and exit code 1. A command is a class in
 `src/Command` registered in `bin/console.php`; the container is built by `App\Ship\ContainerFactory` from the plain arrays in `config/` (`commands.php`, `schedule.php`, `paths.php`).
 
 ## Migrations

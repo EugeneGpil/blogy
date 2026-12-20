@@ -3,7 +3,7 @@
 Read before launching `manual-tester` and before step 8.
 
 - **Needs the running stack:** `docker compose up -d --build`, then
-  `docker compose exec php php bin/seed.php --fresh`. If that does not exist yet (before the Docker milestone),
+  `make seed-fresh`. If that does not exist yet (before the Docker milestone),
   skip the pass and say so in the report.
 - **What to give it:** the task, the file list, the acceptance checklist from the plan, the base URL
   (`APP_URL` from `.env`, else `docker compose port nginx 80`; never a guessed port), and the reminder that the seed is deterministic.

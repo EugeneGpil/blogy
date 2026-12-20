@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Ship\Database;
 
+use Closure;
+use LogicException;
 use PDO;
 use PDOStatement;
+use Throwable;
 
 final class Database
 {
@@ -69,6 +72,42 @@ final class Database
         return $this->run($sql, $params, static fn(PDOStatement $statement): QueryOutcome => QueryOutcome::fromAffectedCount($statement->rowCount()))->result;
     }
 
+    public function prepare(string $sql): PreparedQuery
+    {
+        return new PreparedQuery($this->pdo->prepare($sql), $sql, $this->queryLog);
+    }
+
+    public function lastInsertId(): int
+    {
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    /**
+     * @template T
+     * @param Closure(self): T $work
+     * @return T
+     */
+    public function transaction(Closure $work): mixed
+    {
+        if ($this->pdo->inTransaction()) {
+            throw new LogicException('a transaction is already open');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $result = $work($this);
+            $this->pdo->commit();
+
+            return $result;
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+
+            throw $exception;
+        }
+    }
+
     /**
      * @template T of array<mixed>|int|float|string|null
      * @param string $sql
@@ -78,53 +117,19 @@ final class Database
      */
     private function run(string $sql, array $params, callable $read): QueryOutcome
     {
-        $caller = $this->findCaller();
+        $queryRun = new QueryRun($sql, $params, QueryCaller::find(self::class));
         $rowCount = 0;
-        $start = hrtime(true);
 
         try {
             $statement = $this->pdo->prepare($sql);
-            foreach ($params as $index => $value) {
-                $statement->bindValue($index + 1, $value, $this->resolveParamType($value));
-            }
-
+            QueryParams::bind($statement, $params);
             $statement->execute();
             $outcome = $read($statement);
             $rowCount = $outcome->rowCount;
 
             return $outcome;
         } finally {
-            $this->queryLog->record(new QueryLogEntry(
-                sql: $sql,
-                params: $params,
-                milliseconds: (hrtime(true) - $start) / 1_000_000,
-                rowCount: $rowCount,
-                caller: $caller,
-            ));
+            $this->queryLog->record($queryRun->finish($rowCount));
         }
-    }
-
-    private function resolveParamType(int|float|string|bool|null $value): int
-    {
-        return match (true) {
-            is_int($value) => PDO::PARAM_INT,
-            is_bool($value) => PDO::PARAM_BOOL,
-            $value === null => PDO::PARAM_NULL,
-            default => PDO::PARAM_STR,
-        };
-    }
-
-    private function findCaller(): string
-    {
-        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
-            $class = $frame['class'] ?? null;
-            if ($class === self::class) {
-                continue;
-            }
-
-            return $class === null ? $frame['function'] : "$class::{$frame['function']}";
-        }
-
-        return 'unknown';
     }
 }

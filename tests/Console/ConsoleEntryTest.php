@@ -10,7 +10,7 @@ use Tests\Ship\Console\ConsoleTestCase;
 
 final class ConsoleEntryTest extends ConsoleTestCase
 {
-    private const COMMANDS = ['category-views:sync', 'migrate', 'migrate:fresh', 'migrate:rollback', 'schedule:run'];
+    private const COMMANDS = ['category-views:sync', 'db:seed', 'migrate', 'migrate:fresh', 'migrate:rollback', 'schedule:run'];
 
     /**
      * @return array<string, array{0: list<string>}>
@@ -30,7 +30,7 @@ final class ConsoleEntryTest extends ConsoleTestCase
      */
     #[Test]
     #[DataProvider('listWords')]
-    public function it_lists_all_five_commands_with_exit_zero_and_no_database(array $words): void
+    public function it_lists_all_six_commands_with_exit_zero_and_no_database(array $words): void
     {
         $result = $this->runWords($words, ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '1'], ['DB_PASSWORD']);
 
@@ -63,7 +63,7 @@ final class ConsoleEntryTest extends ConsoleTestCase
         preg_match_all('/^(  \S+ +)\S/m', $result->stdout, $matches);
         $columns = array_unique(array_map('strlen', $matches[1]));
 
-        $this->assertCount(5, $matches[1]);
+        $this->assertCount(6, $matches[1]);
         $this->assertCount(1, $columns, 'every description must start in the same column');
         $this->assertSame(strlen('  category-views:sync  '), $columns[0], 'the column is the longest name plus a two-space gap');
     }
@@ -97,7 +97,7 @@ final class ConsoleEntryTest extends ConsoleTestCase
     }
 
     #[Test]
-    public function it_lists_exactly_the_five_commands(): void
+    public function it_lists_exactly_the_six_commands(): void
     {
         $result = $this->runConsole('list');
 
@@ -105,7 +105,7 @@ final class ConsoleEntryTest extends ConsoleTestCase
         preg_match_all('/^  (\S+) +\S/m', $result->stdout, $matches);
 
         $this->assertSame(self::COMMANDS, $matches[1]);
-        $this->assertCount(5, $matches[1]);
+        $this->assertCount(6, $matches[1]);
     }
 
     #[Test]

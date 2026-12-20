@@ -76,8 +76,8 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
 
 - Every `WHERE`, `JOIN` and `ORDER BY` is served by an index in `database/migrations/`.
 - `articles.views` has no index and changes only through `UPDATE articles SET views = views + 1 WHERE id = ?`.
-  `article_category.views` is a derived copy written only by the `category-views:sync` command (every 10 minutes, up
-  to 10 minutes stale) in id-range batches. The category page sorts by views through
+  `article_category.views` is a derived copy written by the `category-views:sync` command (every 10 minutes, up
+  to 10 minutes stale) in id-range batches and, for the initial value, by the seeder. The category page sorts by views through
   `idx_article_category_category_views (category_id, views DESC, article_id DESC)`.
 - Scheduler: `bin/console.php schedule:run` (the only scheduling command) -> `ScheduleRunCommand` -> `RunDueScheduledCommandsAction`.
   The Action claims each scheduled command (`Schedule` of `ScheduledCommand`) through `Ship/Console/ScheduledCommandRepository` and the
@@ -98,7 +98,7 @@ bin/console.php -> CommandRunner -> Command::run(Input): CommandResult -> Action
   `article_category.published_at` and `article_category.article_id`.
 - An article's date lives only on `article_category.published_at`, per link: writers set the same value on every
   link of an article, and an article with no category has no date.
-- Seeder: one transaction, statements prepared once and reused, fixed `mt_srand` seed.
+- Seeder (`db:seed`, `make seed` / `make seed-fresh`): one transaction, statements prepared once and reused, fixed `Mt19937` seed (`--seed`, default 42). Images are drawn before the transaction. `src/Seed/` holds its plain helpers (`LoremGenerator`, `ArticleImageDrawer`, `ArticleImageFiles`), never `run()`.
 - Schema: InnoDB, utf8mb4, foreign keys `ON DELETE CASCADE`; numbered `NNNN_name.sql` and `NNNN_name.down.sql` pairs in
   `database/migrations/`, tracked with a batch number in `migrations`; one DDL statement per file after 0001;
   `make console migrate:rollback` undoes the last batch. `migrate:fresh` drops every table found in the configured database (listed from `information_schema`), then migrates again.
@@ -114,6 +114,6 @@ which is a null object when `APP_DEBUG=0`. The panel (`debug-bar`) is rendered o
 `make up` (`docker compose up -d --build`), then `make composer`, `make css` and `make console migrate`, must give a working site with no manual SQL: nginx (host port from `.env`, root `public/`),
 php-fpm (8.6, `pdo_mysql`, `gd`, Composer, a `node` tool container, run by `make css`, that builds the CSS), mysql 9.7 with a healthcheck, and a `scheduler` service (the php image) that runs `php bin/console.php schedule:run` every minute.
 `make db-grant` lets the app user create the throwaway `blogy_test*` databases the tests use (once on an existing
-data dir, automatic on an empty one). `make console schedule:run` runs one scheduler tick, `make console category-views:sync` runs the views sync now. `make console <command> [arguments]` is the one Makefile entry for every console command.
+data dir, automatic on an empty one). `make console schedule:run` runs one scheduler tick, `make console category-views:sync` runs the views sync now, `make seed` fills an empty database and `make seed-fresh` replaces the content. `make console <command> [arguments]` is the one Makefile entry for every console command.
 Credentials, the published port (`APP_PORT`) and the base URL (`APP_URL`, for example `http://blogy.lc`) come
 from `.env`, never committed; `.env.example` ships `APP_DEBUG=1`. No document, agent or test hardcodes a port: read `APP_URL`.

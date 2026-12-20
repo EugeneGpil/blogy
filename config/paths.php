@@ -7,4 +7,5 @@ return [
     'migrations' => 'database/migrations',
     'templates' => 'templates',
     'compile' => 'var/smarty/compile',
+    'uploads' => 'public/uploads',
 ];

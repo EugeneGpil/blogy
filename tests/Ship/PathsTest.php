@@ -45,6 +45,12 @@ final class PathsTest extends ServiceTestCase
     }
 
     #[Test]
+    public function it_resolves_the_uploads_folder_against_the_root(): void
+    {
+        $this->assertSame('/app/public/uploads', $this->makePaths()->getUploadsDirectory());
+    }
+
+    #[Test]
     public function it_resolves_the_real_templates_folder_to_an_existing_directory(): void
     {
         $this->assertDirectoryExists($this->getService(Paths::class)->getTemplatesDirectory());
@@ -69,6 +75,12 @@ final class PathsTest extends ServiceTestCase
 
     private function makePaths(): Paths
     {
-        return new Paths('/app', 'database/migrations', 'templates', 'var/smarty/compile');
+        return new Paths(
+            root: '/app',
+            migrationsFolder: 'database/migrations',
+            templatesFolder: 'templates',
+            compileFolder: 'var/smarty/compile',
+            uploadsFolder: 'public/uploads',
+        );
     }
 }

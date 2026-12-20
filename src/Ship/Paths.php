@@ -11,6 +11,7 @@ final readonly class Paths
         private string $migrationsFolder,
         private string $templatesFolder,
         private string $compileFolder,
+        private string $uploadsFolder,
     ) {
     }
 
@@ -32,6 +33,11 @@ final readonly class Paths
     public function getCompileDirectory(): string
     {
         return $this->resolvePath($this->compileFolder);
+    }
+
+    public function getUploadsDirectory(): string
+    {
+        return $this->resolvePath($this->uploadsFolder);
     }
 
     public function resolvePath(string $relative): string

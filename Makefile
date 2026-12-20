@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 SASS := node_modules/.bin/sass --style=compressed assets/scss/app.scss public/css/app.css
 
-.PHONY: up down ps logs css css-watch composer db-grant console seed validate lint test stan cs cs-fix shell mysql check
+.PHONY: up down ps logs css css-watch composer db-grant console seed seed-fresh validate lint test stan cs cs-fix shell mysql check
 
 up:
 	$(COMPOSE) up -d --build
@@ -44,7 +44,10 @@ db-grant:
 	$(COMPOSE) exec db sh /docker-entrypoint-initdb.d/10-grant-test-databases.sh
 
 seed:
-	$(COMPOSE) exec php php bin/seed.php
+	$(COMPOSE) exec php php bin/console.php db:seed
+
+seed-fresh:
+	$(COMPOSE) exec php php bin/console.php db:seed --fresh
 
 validate:
 	$(COMPOSE) exec php composer validate

@@ -217,7 +217,7 @@ final class ContainerFactoryTest extends ServiceTestCase
         }
     }
 
-    private function temporaryRoot(string $commands, string $schedule, string $paths = "['migrations' => 'migrations', 'templates' => 'tpl', 'compile' => 'var/compile']", string $routes = '[]'): string
+    private function temporaryRoot(string $commands, string $schedule, string $paths = "['migrations' => 'migrations', 'templates' => 'tpl', 'compile' => 'var/compile', 'uploads' => 'up']", string $routes = '[]'): string
     {
         $root = sys_get_temp_dir() . '/blogy_root_' . getmypid() . '_' . bin2hex(random_bytes(3));
         mkdir("$root/config", 0777, true);

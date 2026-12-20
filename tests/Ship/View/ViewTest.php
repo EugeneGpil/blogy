@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Ship\View;
 
-use App\Ship\Paths;
 use App\Ship\View\Page;
 use App\Ship\View\View;
 use PHPUnit\Framework\Attributes\Test;
@@ -85,7 +84,7 @@ final class ViewTest extends ServiceTestCase
     {
         $compile = $this->temporaryDirectory() . '/deep/compile';
 
-        $view = new View($this->pathsWithCompile($compile));
+        $view = $this->viewWithCompile($compile);
         $view->render('static.tpl');
 
         $this->assertDirectoryExists($compile);
@@ -105,7 +104,7 @@ final class ViewTest extends ServiceTestCase
         });
         try {
             $this->expectException(RuntimeException::class);
-            (new View($this->pathsWithCompile("$blocker/compile")))->render('static.tpl');
+            $this->viewWithCompile("$blocker/compile")->render('static.tpl');
         } finally {
             restore_error_handler();
             $this->assertCount(1, $warnings, 'the failed mkdir is reported as one warning');
@@ -138,15 +137,12 @@ final class ViewTest extends ServiceTestCase
 
     private function fixtureView(): View
     {
-        return new View($this->pathsWithCompile($this->temporaryDirectory() . '/compile'));
+        return $this->viewWithCompile($this->temporaryDirectory() . '/compile');
     }
 
-    private function pathsWithCompile(string $compileDirectory): Paths
+    private function viewWithCompile(string $compileDirectory): View
     {
-        $root = '/';
-        $fixtures = __DIR__ . '/Fixture/templates';
-
-        return new Paths($root, 'migrations', ltrim($fixtures, '/'), ltrim($compileDirectory, '/'));
+        return $this->newContainerWithTemplates(__DIR__ . '/Fixture/templates', $compileDirectory)->get(View::class);
     }
 
     private function temporaryDirectory(): string

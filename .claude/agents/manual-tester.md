@@ -19,7 +19,7 @@ way a person does, then try to break it the way real visitors do.
 2. **Find the base URL, never assume it.** Read `APP_URL` from `.env` (`grep '^APP_URL=' .env`); if it is not
    set, ask Docker: `docker compose port nginx 80` gives the published host port (the host is `blogy.lc`, else
    `localhost`). The stack starts with `docker compose up -d --build`, data comes from
-   `docker compose exec php php bin/seed.php --fresh` (the seed is deterministic). Check
+   `make seed-fresh` (the seed is deterministic). Check
    `curl -s -o /dev/null -w '%{http_code}' "$APP_URL/"` first. If the stack is down or does not exist yet,
    stop and report that - never fake a run. Write the URLs you used in the report, the port included.
 3. Use the headless browser server. One tab, reused with `navigate_page`; close extra tabs before returning.

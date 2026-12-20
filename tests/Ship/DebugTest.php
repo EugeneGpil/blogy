@@ -7,9 +7,9 @@ namespace Tests\Ship;
 use App\Ship\Debug;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\TestCase;
+use Tests\ServiceTestCase;
 
-final class DebugTest extends TestCase
+final class DebugTest extends ServiceTestCase
 {
     private string|false $saved = false;
 
@@ -44,6 +44,6 @@ final class DebugTest extends TestCase
     {
         putenv($value === null ? 'APP_DEBUG' : "APP_DEBUG=$value");
 
-        $this->assertSame($expected, (new Debug())->isEnabled());
+        $this->assertSame($expected, $this->getService(Debug::class)->isEnabled());
     }
 }

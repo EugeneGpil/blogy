@@ -44,7 +44,31 @@ abstract class ServiceTestCase extends TestCase
 
     protected function bindMigrationsDirectory(Container $container, string $directory): void
     {
-        $container->bind(Paths::class, static fn(): Paths => new Paths(dirname($directory), basename($directory), 'templates', 'var/smarty/compile'));
+        $this->bindPaths($container, dirname($directory), basename($directory), 'templates', 'var/smarty/compile');
+    }
+
+    protected function bindPaths(
+        Container $container,
+        string $root,
+        string $migrationsFolder,
+        string $templatesFolder,
+        string $compileFolder,
+    ): void {
+        $container->bind(Paths::class, static fn(): Paths => new Paths(
+            root: $root,
+            migrationsFolder: $migrationsFolder,
+            templatesFolder: $templatesFolder,
+            compileFolder: $compileFolder,
+            uploadsFolder: 'public/uploads',
+        ));
+    }
+
+    protected function newContainerWithTemplates(string $templatesDirectory, string $compileDirectory): Container
+    {
+        $container = $this->newContainer();
+        $this->bindPaths($container, '/', 'migrations', ltrim($templatesDirectory, '/'), ltrim($compileDirectory, '/'));
+
+        return $container;
     }
 
     private function plainContainer(): Container

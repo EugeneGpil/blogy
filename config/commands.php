@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Command\SeedCommand;
 use App\Command\SyncCategoryViewsCommand;
 use App\Ship\Console\ScheduleRunCommand;
 use App\Ship\Database\MigrateCommand;
@@ -12,6 +13,7 @@ return [
     MigrateCommand::class => 'apply the pending migrations',
     MigrateFreshCommand::class => 'drop every table and migrate from scratch',
     MigrateRollbackCommand::class => 'undo the last batch of migrations',
+    SeedCommand::class => 'fill the blog with generated categories, articles and images',
     SyncCategoryViewsCommand::class => 'sync category views now',
     ScheduleRunCommand::class => 'run the scheduled commands that are due',
 ];

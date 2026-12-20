@@ -38,15 +38,18 @@ final class CommandRunner
             throw new LogicException("command $name is already registered");
         }
 
-        // Matches one angle-bracket placeholder: "<job name> <limit>" -> 2 matches.
-        $argumentCount = (int)preg_match_all('/<[^>]+>/', $argumentPlaceholders);
+        // Matches one required placeholder: "<job name> <limit>" -> 2 matches.
+        $minArgumentCount = (int)preg_match_all('/<[^>]+>/', $argumentPlaceholders);
+        // Matches one optional placeholder: "[--fresh] [--seed=N]" -> 2 matches.
+        $optionalArgumentCount = (int)preg_match_all('/\[[^\]]+\]/', $argumentPlaceholders);
         $usage = trim("usage: php bin/console.php $name $argumentPlaceholders");
         $this->specs[$name] = new CommandSpec(
             name: $name,
             commandClass: $commandClass,
             description: $description,
             usage: $usage,
-            argumentCount: $argumentCount,
+            minArgumentCount: $minArgumentCount,
+            maxArgumentCount: $minArgumentCount + $optionalArgumentCount,
         );
     }
 
@@ -65,7 +68,8 @@ final class CommandRunner
         }
 
         $group = $this->extractGroup($spec->name);
-        if (count($input->arguments) !== $spec->argumentCount) {
+        $argumentCount = count($input->arguments);
+        if ($argumentCount < $spec->minArgumentCount || $argumentCount > $spec->maxArgumentCount) {
             return $this->prefixErrors(CommandResult::failure($spec->usage), $group);
         }
 

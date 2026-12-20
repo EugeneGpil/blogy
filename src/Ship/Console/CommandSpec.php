@@ -14,7 +14,8 @@ final readonly class CommandSpec
         public string $commandClass,
         public string $description,
         public string $usage,
-        public int $argumentCount,
+        public int $minArgumentCount,
+        public int $maxArgumentCount,
     ) {
     }
 }

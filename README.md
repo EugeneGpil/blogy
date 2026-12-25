@@ -4,6 +4,8 @@ A simple blog with categories and articles, written in plain PHP 8.6 with no fra
 It has a home page with the latest articles per category, a category page with sorting and pagination,
 and an article page with a view counter and similar articles.
 
+Live: https://blogy.evgenii-efimov.ru/
+
 ## Run
 
 Prerequisites: Docker with the Compose plugin (and `make` for path A). Then, once:
